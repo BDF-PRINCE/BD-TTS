@@ -1,0 +1,13 @@
+# Build output
+/target/
+/dist/
+
+# Locally downloaded build tooling (CMake, libclang) — never committed
+/tools/
+
+# Python bytecode from the icon scripts
+__pycache__/
+*.pyc
+
+# Local backups of release bundles
+/backups/

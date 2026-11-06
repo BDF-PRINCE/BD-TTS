@@ -1,7 +1,8 @@
 name = "bd-tts"
 product-name = "BD-TTS"
 identifier = "com.bdtts.app"
-version = "0.1.0"
+# Keep in step with Cargo.toml: `cargo test` fails if the two disagree.
+version = "0.4.0"
 out-dir = "dist/installers"
 before-packaging-command = "cargo build --release"
 
