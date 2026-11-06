@@ -47,6 +47,9 @@ pub struct CaptionsPage {
     pub dirty: bool,
     /// Set when the tab opens or a generation finishes: pick the newest export.
     pub auto_select: bool,
+    /// Manifest files are listed on a short-lived worker, never in a frame.
+    entries_rx: Option<Receiver<Vec<Entry>>>,
+    entries_select_newest: bool,
     pub playback: Playback,
     pub seek_to: Option<u64>,
     /// Decoded peak data for the selected master.
@@ -78,6 +81,8 @@ impl Default for CaptionsPage {
             cues_source: None,
             dirty: false,
             auto_select: true,
+            entries_rx: None,
+            entries_select_newest: false,
             playback: Playback::new(),
             seek_to: None,
             waveform: None,
@@ -95,10 +100,56 @@ impl Default for CaptionsPage {
 }
 
 impl CaptionsPage {
-    /// Re-reads the manifest folder. `select_newest` is set when the tab opened
-    /// or a generation just finished; otherwise the current selection is kept.
+    /// Starts a manifest refresh. `select_newest` is set when the tab opened or
+    /// a generation just finished; otherwise the current selection is kept.
+    /// The file listing and JSON parsing happen off the UI thread, so opening
+    /// Captions after a long session cannot stall a frame.
     pub fn refresh(&mut self, select_newest: bool) {
-        self.entries = manifest::list();
+        if self.entries_rx.is_some() {
+            self.entries_select_newest |= select_newest;
+            return;
+        }
+        self.entries_select_newest = select_newest;
+        let (tx, rx) = mpsc::channel();
+        self.entries_rx = Some(rx);
+        let spawned = std::thread::Builder::new()
+            .name("bd-tts-manifests".into())
+            .spawn(move || {
+                let _ = tx.send(manifest::list());
+            });
+        if spawned.is_err() {
+            self.entries_rx = None;
+            self.result = Some(Err("Could not read the caption exports.".into()));
+        }
+    }
+
+    /// Polls the worker started by [`refresh`]. Called from the top of the
+    /// Captions page, before any card is laid out.
+    pub fn poll_entries(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = self.entries_rx.take() else {
+            return;
+        };
+        ctx.request_repaint_after(Duration::from_millis(50));
+        match receiver.try_recv() {
+            Ok(entries) => {
+                self.entries = entries;
+                self.apply_refreshed_entries();
+            }
+            Err(mpsc::TryRecvError::Empty) => {
+                self.entries_rx = Some(receiver);
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                self.result = Some(Err("Could not read the caption exports.".into()));
+            }
+        }
+    }
+
+    pub fn loading(&self) -> bool {
+        self.entries_rx.is_some()
+    }
+
+    fn apply_refreshed_entries(&mut self) {
+        let select_newest = std::mem::take(&mut self.entries_select_newest);
         let keep = !select_newest
             && self
                 .selected
@@ -292,6 +343,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         app.caption_tab.auto_select = false;
         app.captions_stale = false;
     }
+    app.caption_tab.poll_entries(ui.ctx());
     app.caption_tab.poll_waveform(ui.ctx());
     if app.caption_tab.playback.is_playing() {
         ui.ctx().request_repaint_after(Duration::from_millis(33));
@@ -346,6 +398,17 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 }
 
 fn source_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
+    if app.caption_tab.loading() {
+        return widgets::card_titled(
+            ui,
+            theme,
+            "Source",
+            Some("Every audio export records the text and the exact timing of its segments."),
+            |ui| {
+                widgets::secondary(ui, theme, "Reading caption exports…");
+            },
+        );
+    }
     let has_entries = !app.caption_tab.entries.is_empty();
     let current = app.caption_tab.current().cloned();
     let home_text = app.text.clone();
@@ -1342,5 +1405,20 @@ mod tests {
     fn stamp_label_formats_a_compact_timestamp() {
         assert_eq!(stamp_label("20261104-123456"), "2026-11-04 12:34");
         assert_eq!(stamp_label("nonsense"), "nonsense");
+    }
+
+    #[test]
+    fn a_manifest_list_is_applied_only_after_the_worker_replies() {
+        let (tx, rx) = mpsc::channel();
+        let mut page = CaptionsPage::default();
+        page.entries_rx = Some(rx);
+        page.entries_select_newest = true;
+        assert!(page.loading());
+
+        tx.send(Vec::new()).expect("send listing");
+        page.poll_entries(&egui::Context::default());
+
+        assert!(!page.loading());
+        assert!(page.entries.is_empty());
     }
 }

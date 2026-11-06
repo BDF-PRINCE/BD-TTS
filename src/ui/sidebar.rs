@@ -136,7 +136,26 @@ fn nav_item(app: &mut App, ui: &mut egui::Ui, tab: Tab, label: &str, icon: Icon,
         fg,
     );
 
-    if response.clicked() {
+    if response.has_focus() {
+        ui.painter().rect_stroke(
+            item.shrink(1.0),
+            CornerRadius::same(theme::RADIUS_CONTROL),
+            Stroke::new(1.5, theme.accent),
+            egui::StrokeKind::Inside,
+        );
+    }
+
+    // The custom-painted row is still a real selectable control for assistive
+    // technology, and Enter/Space activate it when it has keyboard focus.
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::Role::Button, true, active, label)
+    });
+    let activated = response.clicked()
+        || (response.has_focus()
+            && ui.input(|i| {
+                i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)
+            }));
+    if activated {
         app.set_tab(tab);
     }
     if response.hovered() {

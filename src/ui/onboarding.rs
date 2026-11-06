@@ -27,12 +27,18 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let mut open = true;
     let mut answer = FooterAnswer::default();
 
-    egui::Window::new("Reddit import")
+    let available = ctx.content_rect().shrink(24.0);
+    let width = WIDTH.min(available.width().max(320.0));
+    // At 150 % on the minimum window there are only 400 logical points of
+    // height. Tighten the note's breathing room there so the footer still fits.
+    let tight = available.height() < 500.0;
+    let window = egui::Window::new("Reddit import")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
-        .default_width(WIDTH)
-        .max_width(WIDTH)
+        .default_width(width)
+        .max_width(width)
+        .max_height(available.height())
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .show(ctx, |ui| {
             ui.label(
@@ -40,16 +46,41 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     .font(theme::font_medium(theme::TEXT_SECTION))
                     .color(theme.text_primary),
             );
-            ui.add_space(theme::SPACE_3);
+            ui.add_space(if tight {
+                theme::SPACE_2
+            } else {
+                theme::SPACE_3
+            });
             paragraphs(ui, &theme);
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(if tight {
+                theme::SPACE_1
+            } else {
+                theme::SPACE_2
+            });
             ui.hyperlink_to("reddit.com/prefs/apps", APPS_URL);
-            ui.add_space(theme::SPACE_4);
+            ui.add_space(if tight {
+                theme::SPACE_2
+            } else {
+                theme::SPACE_4
+            });
             widgets::hairline(ui, &theme);
-            ui.add_space(theme::SPACE_3);
+            ui.add_space(if tight {
+                theme::SPACE_2
+            } else {
+                theme::SPACE_3
+            });
             answer = footer(ui, &theme, &mut app.reddit_intro_remember);
-            ui.add_space(theme::SPACE_2);
+            ui.add_space(if tight {
+                theme::SPACE_1
+            } else {
+                theme::SPACE_2
+            });
         });
+    if let Some(window) = window {
+        app.probe_note(|probe| {
+            probe.overlay_rects.push(("reddit intro", window.response.rect));
+        });
+    }
 
     // The box is the promise, so it is stored the moment it changes — ticking
     // and then closing with the window's X still keeps the note away for good.

@@ -328,7 +328,10 @@ pub fn segmented(ui: &mut Ui, theme: &Theme, labels: &[&str], selected: usize) -
     let total = ui.available_width();
     let width = ((total - gap * (count - 1.0)) / count).max(40.0);
     let mut clicked = None;
-    ui.horizontal(|ui| {
+    // At a 150 % scale on the minimum window, three or four labels are wider
+    // than the control column. Let them wrap onto a second row instead of
+    // painting past the card's right edge.
+    ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = gap;
         for (index, label) in labels.iter().enumerate() {
             let active = index == selected;

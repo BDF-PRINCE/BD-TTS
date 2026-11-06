@@ -21,7 +21,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let head = widgets::page_header(ui, &theme, "Benchmark", |_| {});
     app.probe_note(|probe| probe.page_rule_y = Some(head.bottom() - 0.5));
 
-    egui::ScrollArea::vertical()
+    let output = egui::ScrollArea::vertical()
         .id_salt("benchmark_scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
@@ -41,6 +41,12 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ui.add_space(theme::SPACE_4);
             });
         });
+    app.probe_note(|probe| {
+        probe.content_height = Some(output.content_size.y);
+        probe.viewport_height = Some(output.inner_rect.height());
+        probe.scroll_offset = Some(output.state.clamped_offset().y);
+        probe.settings_inner = Some(output.inner_rect);
+    });
 }
 
 fn run_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {

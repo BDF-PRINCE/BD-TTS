@@ -94,6 +94,8 @@ pub struct LayoutProbe {
     pub sections: Vec<&'static str>,
     pub stacked: bool,
     pub regions: Vec<Region>,
+    /// Rects for floating windows, recorded only while the layout tests watch.
+    pub overlay_rects: Vec<(&'static str, egui::Rect)>,
 }
 
 impl Default for LayoutProbe {
@@ -122,6 +124,7 @@ impl Default for LayoutProbe {
             sections: Vec::new(),
             stacked: false,
             regions: Vec::new(),
+            overlay_rects: Vec::new(),
         }
     }
 }
@@ -1064,11 +1067,35 @@ impl App {
 
     /// Shortcuts that work on every tab.
     fn handle_shortcuts(&mut self, ctx: &egui::Context) {
+        // Escape closes the two floating workflows before it does anything else.
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if self.import.open {
+                self.import.open = false;
+            }
+            if self.reddit_intro_open {
+                self.reddit_intro_open = false;
+            }
+        }
         if ctx.input(|i| i.modifiers.ctrl && i.key_pressed(egui::Key::Enter)) && !self.exporting {
             self.start_export();
         }
         if ctx.input(|i| i.modifiers.ctrl && i.modifiers.shift && i.key_pressed(egui::Key::D)) {
             self.debug_overlay = !self.debug_overlay;
+        }
+        // Page shortcuts make every destination reachable without a pointer,
+        // even when a custom-painted sidebar row has not taken focus yet.
+        if ctx.input(|i| i.modifiers.ctrl && !i.modifiers.shift && !i.modifiers.alt) {
+            for (key, tab) in [
+                (egui::Key::Num1, Tab::Home),
+                (egui::Key::Num2, Tab::Captions),
+                (egui::Key::Num3, Tab::Production),
+                (egui::Key::Num4, Tab::Benchmark),
+                (egui::Key::Num5, Tab::Settings),
+            ] {
+                if ctx.input(|i| i.key_pressed(key)) {
+                    self.set_tab(tab);
+                }
+            }
         }
     }
 
@@ -1511,6 +1538,23 @@ mod version_tests {
         for part in parts {
             assert!(part.parse::<u32>().is_ok(), "{version}: `{part}` is not a number");
         }
+    }
+
+    #[test]
+    fn the_packager_points_at_the_real_espeak_tree() {
+        let text = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/Packager.toml"
+        ))
+        .expect("Packager.toml is readable");
+        assert!(
+            text.contains("vendor/espeak/espeak-ng-data"),
+            "Packager.toml must use the checked-in espeak resource path"
+        );
+        assert!(
+            !text.contains("vendor/espeak-ng-data"),
+            "Packager.toml still points at a path that does not exist"
+        );
     }
 }
 

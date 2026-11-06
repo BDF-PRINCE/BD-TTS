@@ -5,7 +5,7 @@ A small text-to-speech app for Windows, built in Rust. It runs Kokoro v1.0
 FLAC or OGG files. Speech generation is entirely local; the optional Reddit
 import is the only feature that uses the network, and there is no telemetry.
 
-- Single native window (egui/eframe, glow backend), ~20 MB of Rust binary.
+- Single native window (egui/eframe, glow backend), about a 9 MB release binary.
 - Model work happens on a worker thread, so the window never stops responding.
 - Every export can be cancelled; nothing half-written is left behind.
 - 13 themes with contrast checked by tests; two bundled OFL fonts (Inter for the

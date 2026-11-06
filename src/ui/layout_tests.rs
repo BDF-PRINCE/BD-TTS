@@ -16,6 +16,13 @@ use crate::theme::{self, ThemeId};
 use crate::ui::widgets;
 
 const SIZES: [(f32, f32); 3] = [(900.0, 600.0), (1280.0, 720.0), (1920.0, 1080.0)];
+const TARGET_SIZES: [(f32, f32); 5] = [
+    (900.0, 600.0),
+    (1080.0, 720.0),
+    (1280.0, 720.0),
+    (1360.0, 860.0),
+    (1920.0, 1080.0),
+];
 const ZOOMS: [f32; 2] = [1.0, 1.5];
 
 fn context(zoom: f32) -> egui::Context {
@@ -597,6 +604,110 @@ fn captions_shows_every_part_inside_its_scroll_content() {
 }
 
 #[test]
+fn production_and_benchmark_share_the_scroll_contract() {
+    for zoom in ZOOMS {
+        for (width, height) in TARGET_SIZES {
+            for tab in [Tab::Production, Tab::Benchmark] {
+                // A fresh context per case: a ScrollArea id remembers its offset
+                // across frames, and this test wants the top of every page.
+                let ctx = context(zoom);
+                let mut app = App::headless();
+                app.tab = tab;
+                let probe = settled(&ctx, &mut app, Vec2::new(width, height), zoom);
+                let label = format!("{tab:?} {width:.0}x{height:.0} @ {zoom:.2}");
+                assert_panels(&probe, &label);
+
+                let inner = probe
+                    .settings_inner
+                    .unwrap_or_else(|| panic!("{label}: no scroll viewport measured"));
+                let content = probe
+                    .content_height
+                    .unwrap_or_else(|| panic!("{label}: no content height measured"));
+                let viewport = probe
+                    .viewport_height
+                    .unwrap_or_else(|| panic!("{label}: no viewport height measured"));
+                assert!(!probe.regions.is_empty(), "{label}: the page drew no regions");
+                for region in &probe.regions {
+                    assert!(
+                        region.rect.left() >= inner.left() - 1.0
+                            && region.rect.right() <= inner.right() + 1.0,
+                        "{label}: `{}` at {:?} leaves the content width {:?}",
+                        region.name,
+                        region.rect,
+                        inner
+                    );
+                    assert!(
+                        region.rect.top() >= inner.top() - 1.0
+                            && region.rect.bottom() - inner.top() <= content + 2.0,
+                        "{label}: `{}` at {:?} leaves the scroll content {content:.1} pt",
+                        region.name,
+                        region.rect
+                    );
+                }
+
+                let center = probe.screen.center();
+                frame(&ctx, &mut app, Vec2::new(width, height), zoom, vec![
+                    Event::PointerMoved(center),
+                ]);
+                let mut late = probe;
+                for _ in 0..8 {
+                    late = frame(
+                        &ctx,
+                        &mut app,
+                        Vec2::new(width, height),
+                        zoom,
+                        with_wheel(center, -4000.0),
+                    );
+                }
+                let offset = late.scroll_offset.unwrap_or(0.0);
+                let wanted = (late.content_height.unwrap_or(content)
+                    - late.viewport_height.unwrap_or(viewport))
+                    .max(0.0);
+                assert!(
+                    (offset - wanted).abs() <= 2.0,
+                    "{label}: scrolling stopped at {offset:.1} pt, expected {wanted:.1} pt"
+                );
+                println!(
+                    "{label}: content {content:.1} pt · viewport {viewport:.1} pt · scrolled {offset:.1} pt"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn floating_windows_fit_the_smallest_viewports() {
+    for zoom in ZOOMS {
+        let ctx = context(zoom);
+        for (width, height) in TARGET_SIZES {
+            let mut app = App::headless();
+            app.import.open = true;
+            app.reddit_intro_open = true;
+            let probe = settled(&ctx, &mut app, Vec2::new(width, height), zoom);
+            let label = format!("overlays {width:.0}x{height:.0} @ {zoom:.2}");
+            assert!(
+                probe.overlay_rects.len() >= 2,
+                "{label}: expected the Import and onboarding windows, got {:?}",
+                probe.overlay_rects
+            );
+            let screen = probe.screen.expand(1.0);
+            for (name, rect) in &probe.overlay_rects {
+                assert!(
+                    rect.width() > 120.0 && rect.height() > 80.0,
+                    "{label}: `{name}` collapsed to {rect:?}"
+                );
+                assert!(
+                    screen.contains_rect(*rect),
+                    "{label}: `{name}` at {rect:?} leaves the screen {:?}",
+                    probe.screen
+                );
+            }
+            println!("{label}: {:?}", probe.overlay_rects);
+        }
+    }
+}
+
+#[test]
 fn home_editor_fills_the_page() {
     let ctx = context(1.0);
     for (width, height) in [(1280.0, 720.0), (1920.0, 1080.0)] {
@@ -773,4 +884,75 @@ fn adding_the_reddit_api_scrolls_settings_down_to_the_network_section() {
         "the scroll request should be consumed once"
     );
     println!("settings 900x600: the intro note scrolled the page to {jumped:.1} pt");
+}
+
+/// A single key press on its own frame.
+///
+/// `key_pressed` is only true on the frame the press arrives, so every shortcut
+/// gets a fresh pass of the real draw code with exactly one event.
+fn key_frame(
+    ctx: &egui::Context,
+    app: &mut App,
+    physical: Vec2,
+    zoom: f32,
+    key: egui::Key,
+    modifiers: Modifiers,
+) {
+    static CLOCK: AtomicU64 = AtomicU64::new(0);
+    let tick = CLOCK.fetch_add(1, Ordering::Relaxed);
+    app.probe = Some(LayoutProbe::default());
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, physical / zoom)),
+        events: vec![
+            // egui learns modifier state from this event, not from a raw field.
+            Event::ModifiersChanged(modifiers),
+            Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers,
+            },
+        ],
+        time: Some(tick as f64 * 0.05),
+        ..Default::default()
+    };
+    let mut output = ctx.run_ui(input, |ui| app.draw(ui));
+    output.textures_delta.clear();
+    app.probe.take();
+}
+
+#[test]
+fn keyboard_shortcuts_reach_every_page_and_close_the_floating_workflows() {
+    let zoom = 1.0;
+    let ctx = context(zoom);
+    let size = Vec2::new(1280.0, 720.0);
+    let mut app = App::headless();
+
+    for (key, tab) in [
+        (egui::Key::Num2, Tab::Captions),
+        (egui::Key::Num3, Tab::Production),
+        (egui::Key::Num4, Tab::Benchmark),
+        (egui::Key::Num5, Tab::Settings),
+        (egui::Key::Num1, Tab::Home),
+    ] {
+        key_frame(&ctx, &mut app, size, zoom, key, Modifiers::CTRL);
+        assert_eq!(app.tab, tab, "Ctrl+{key:?} did not switch pages");
+        // Let the page the shortcut opened settle before the next one.
+        frame(&ctx, &mut app, size, zoom, Vec::new());
+    }
+
+    // A bare number is typing, not navigation.
+    let tab = app.tab;
+    key_frame(&ctx, &mut app, size, zoom, egui::Key::Num3, Modifiers::NONE);
+    assert_eq!(app.tab, tab, "a number without Ctrl switched pages");
+
+    app.import.open = true;
+    app.reddit_intro_open = true;
+    key_frame(&ctx, &mut app, size, zoom, egui::Key::Escape, Modifiers::NONE);
+    assert!(!app.import.open, "Escape left the import window open");
+    assert!(
+        !app.reddit_intro_open,
+        "Escape left the start-up note open"
+    );
 }

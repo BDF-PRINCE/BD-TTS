@@ -91,13 +91,19 @@ Resource resolution order (implementation uses `resources_dir(format)` then sear
 
 For concrete paths your app should search, see the resource resolver docs: [cargo-packager-resource-resolver](https://docs.rs/cargo-packager-resource-resolver) and [cargo-packager configuration](https://docs.crabnebula.dev/packager/configuration/).
 
+## Resource path correctness
+
+The installer configuration must point at the checked-in espeak tree:
+`vendor/espeak/espeak-ng-data/`. A regression test in `src/app.rs` fails if
+`Packager.toml` drifts from that path or back to the old nonexistent one.
+
 ## Files involved
 
 - `Packager.toml` — cargo-packager configuration (product name, identifier, version, formats, icons, resources, deb deps).
 - `scripts/package-windows.ps1` — Windows build + NSIS installer script.
 - `scripts/package-linux.sh` — Linux deb + AppImage script.
 - `scripts/package.ps1` — unchanged portable zip script.
-- `vendor/onnxruntime.dll` and `vendor/espeak-ng-data/` — bundled runtime assets used by the installer/zip and, for onnxruntime, the deb/AppImage.
+- `vendor/onnxruntime.dll` and `vendor/espeak/espeak-ng-data/` — bundled runtime assets used by the installer/zip and, for onnxruntime, the deb/AppImage.
 
 ## What was not tested
 

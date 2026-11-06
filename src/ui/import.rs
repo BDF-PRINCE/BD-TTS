@@ -371,14 +371,19 @@ impl ImportPanel {
         let mut paste = false;
         let mut import_clicked = false;
 
-        egui::Window::new("Reddit Import")
+        let available = ctx.content_rect().shrink(24.0);
+        let width = available.width().clamp(420.0, 720.0);
+        let height = available.height().clamp(240.0, 700.0);
+        let window = egui::Window::new("Reddit Import")
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
-            .default_width(720.0)
-            .default_height(700.0)
+            .default_width(width)
+            .default_height(height)
+            .max_width(available.width())
+            .max_height(available.height())
             .show(ctx, |ui| {
-                ui.set_min_width(560.0);
+                ui.set_min_width((width - 24.0).max(320.0));
                 steps(ui, &theme, self.stage());
 
                 egui::ScrollArea::vertical()
@@ -461,6 +466,11 @@ impl ImportPanel {
                     });
             });
 
+        if let Some(window) = window {
+            app.probe_note(|probe| {
+                probe.overlay_rects.push(("reddit import", window.response.rect));
+            });
+        }
         self.open = open;
         if let Some((text, source, append)) = apply {
             app.import_text(&text, append, source);

@@ -18,7 +18,7 @@ icons = [
 [resources]
 resources = [
     { src = "vendor/onnxruntime.dll", target = "." },
-    { src = "vendor/espeak-ng-data", target = "espeak-ng-data" },
+    { src = "vendor/espeak/espeak-ng-data", target = "espeak-ng-data" },
 ]
 
 [nsis]

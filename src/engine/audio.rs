@@ -156,11 +156,7 @@ impl Spool {
     }
 
     fn write_samples(&mut self, samples: &[f32]) -> Result<()> {
-        self.byte_buf.clear();
-        self.byte_buf.reserve(samples.len() * 4);
-        for sample in samples {
-            self.byte_buf.extend_from_slice(&sample.to_le_bytes());
-        }
+        encode_samples(samples, &mut self.byte_buf);
         self.writer
             .write_all(&self.byte_buf)
             .map_err(|e| AppError::io("write spool file", &self.path, e))?;
@@ -189,6 +185,10 @@ pub fn read_blocks(path: &Path, mut sink: impl FnMut(&[f32]) -> Result<()>) -> R
     let file = File::open(path).map_err(|e| AppError::io("open spool file", path, e))?;
     let mut reader = BufReader::new(file);
     let mut bytes = vec![0u8; BLOCK * 4];
+    // Reuse the decoded block: the old implementation allocated one Vec per
+    // 64 KiB read, which is measurable on long exports and avoidable without
+    // changing a single sample.
+    let mut samples = Vec::with_capacity(BLOCK);
     let mut total = 0u64;
     loop {
         let read = reader
@@ -197,10 +197,12 @@ pub fn read_blocks(path: &Path, mut sink: impl FnMut(&[f32]) -> Result<()>) -> R
         if read == 0 {
             break;
         }
-        let samples: Vec<f32> = bytes[..read]
-            .chunks_exact(4)
-            .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-            .collect();
+        samples.clear();
+        samples.extend(
+            bytes[..read]
+                .chunks_exact(4)
+                .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])),
+        );
         total += samples.len() as u64;
         sink(&samples)?;
     }
@@ -217,13 +219,22 @@ pub fn read_all(path: &Path) -> Result<Vec<f32>> {
         .collect())
 }
 
+/// Converts samples to the exact little-endian f32 bytes used by a spool.
+/// The conversion is lossless and identical to `sample.to_le_bytes()` per
+/// sample; it only avoids growing the buffer one four-byte slice at a time.
+fn encode_samples(samples: &[f32], bytes: &mut Vec<u8>) {
+    bytes.clear();
+    bytes.resize(samples.len() * 4, 0);
+    for (slot, sample) in bytes.chunks_exact_mut(4).zip(samples) {
+        slot.copy_from_slice(&sample.to_le_bytes());
+    }
+}
+
 fn write_all_samples(path: &Path, samples: &[f32]) -> Result<()> {
     let file = File::create(path).map_err(|e| AppError::io("create audio file", path, e))?;
     let mut writer = BufWriter::new(file);
     let mut bytes = Vec::with_capacity(samples.len() * 4);
-    for sample in samples {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
+    encode_samples(samples, &mut bytes);
     writer
         .write_all(&bytes)
         .map_err(|e| AppError::io("write audio file", path, e))?;
@@ -685,6 +696,22 @@ mod tests {
 
         let (path, seconds) = spool.finish().expect("finish");
         assert!((seconds - 2.6).abs() < 1e-9, "{seconds}");
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn spool_writes_exact_little_endian_sample_bytes() {
+        let mut spool = Spool::create("bytes").expect("spool");
+        spool
+            .write_samples(&[0.5, -0.25, 1.0, -1.0])
+            .expect("write samples");
+        let (path, _) = spool.finish().expect("finish");
+        let actual = fs::read(&path).expect("read spool");
+        let expected: Vec<u8> = [0.5f32, -0.25, 1.0, -1.0]
+            .iter()
+            .flat_map(|sample| sample.to_le_bytes())
+            .collect();
+        assert_eq!(actual, expected);
         let _ = fs::remove_file(&path);
     }
 
