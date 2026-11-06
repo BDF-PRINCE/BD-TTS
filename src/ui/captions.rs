@@ -1410,9 +1410,11 @@ mod tests {
     #[test]
     fn a_manifest_list_is_applied_only_after_the_worker_replies() {
         let (tx, rx) = mpsc::channel();
-        let mut page = CaptionsPage::default();
-        page.entries_rx = Some(rx);
-        page.entries_select_newest = true;
+        let mut page = CaptionsPage {
+            entries_rx: Some(rx),
+            entries_select_newest: true,
+            ..CaptionsPage::default()
+        };
         assert!(page.loading());
 
         tx.send(Vec::new()).expect("send listing");

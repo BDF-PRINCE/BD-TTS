@@ -37,7 +37,7 @@ pub fn page_column<R>(ui: &mut Ui, max_width: f32, add: impl FnOnce(&mut Ui) -> 
         egui::pos2(rect.right(), viewport.bottom()),
     );
     child.set_clip_rect(viewport.intersect(column));
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     record_column_clip(ui, child.clip_rect());
     let result = add(&mut child);
     // Consume the height the column actually used: without this the enclosing
@@ -61,7 +61,7 @@ pub fn hairline(ui: &mut Ui, theme: &Theme) {
 ///
 /// Returns the card's rect so callers can record it or anchor a tooltip.
 pub fn card(ui: &mut Ui, theme: &Theme, add: impl FnOnce(&mut Ui)) -> egui::Rect {
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     let mut content = Rect::NOTHING;
     let outer = egui::Frame::NONE
         .fill(theme.card_bg)
@@ -71,14 +71,14 @@ pub fn card(ui: &mut Ui, theme: &Theme, add: impl FnOnce(&mut Ui)) -> egui::Rect
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             add(ui);
-            #[cfg(test)]
+            #[cfg(any(test, feature = "bench"))]
             {
                 content = ui.min_rect();
             }
         })
         .response
         .rect;
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     record_card(ui, outer, content);
     outer
 }
@@ -646,7 +646,7 @@ pub fn form_row<R>(
 
     let row = Rect::from_min_size(corner, Vec2::new(available, left_h));
     ui.allocate_rect(row, Sense::hover());
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     record_row(ui, row, inner.response.rect, label_h);
     ui.add_space(theme::SPACE_3);
     inner.inner
@@ -660,7 +660,6 @@ fn form_row_stacked<R>(
     hint: Option<&str>,
     control: impl FnOnce(&mut Ui) -> R,
 ) -> R {
-    let top = ui.cursor().min.y;
     let left = ui.cursor().min.x;
     let width = ui.available_width();
     let labels = ui
@@ -688,18 +687,18 @@ fn form_row_stacked<R>(
     });
     let control_rect = response.response.rect;
     let row = Rect::from_min_max(
-        egui::pos2(left, top),
+        egui::pos2(left, labels.top()),
         egui::pos2(left + width, control_rect.bottom()),
     );
     ui.allocate_rect(row, Sense::hover());
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     record_row(ui, row, control_rect, labels.height());
     ui.add_space(theme::SPACE_3);
     response.inner
 }
 
 /// One [`form_row`], as the headless layout tests see it.
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 #[derive(Clone, Copy, Debug)]
 pub struct FormRow {
     pub row: Rect,
@@ -709,7 +708,7 @@ pub struct FormRow {
 }
 
 /// Every [`form_row`] drawn in the last frame. Only tests read this.
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 pub fn form_rows(ctx: &egui::Context) -> Vec<FormRow> {
     ctx.data(|data| data.get_temp::<(f64, Vec<FormRow>)>(rows_id()))
         .map(|(_, rows)| rows)
@@ -717,42 +716,42 @@ pub fn form_rows(ctx: &egui::Context) -> Vec<FormRow> {
 }
 
 /// Outer and content rect of every [`card`] drawn in the last frame.
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 pub fn cards(ctx: &egui::Context) -> Vec<(Rect, Rect)> {
     ctx.data(|data| data.get_temp::<(f64, Vec<(Rect, Rect)>)>(cards_id()))
         .map(|(_, cards)| cards)
         .unwrap_or_default()
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn rows_id() -> egui::Id {
     egui::Id::unique("bd-form-rows")
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn cards_id() -> egui::Id {
     egui::Id::unique("bd-cards")
 }
 
 /// The clip rect of the page column in the last frame. Only tests read this.
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 pub fn column_clips(ctx: &egui::Context) -> Vec<Rect> {
     ctx.data(|data| data.get_temp::<(f64, Vec<Rect>)>(clips_id()))
         .map(|(_, clips)| clips)
         .unwrap_or_default()
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn clips_id() -> egui::Id {
     egui::Id::unique("bd-column-clips")
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn record_column_clip(ui: &Ui, clip: Rect) {
     push(ui, clips_id(), clip);
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn record_row(ui: &Ui, row: Rect, control: Rect, label_height: f32) {
     push(ui, rows_id(), FormRow {
         row,
@@ -761,13 +760,13 @@ fn record_row(ui: &Ui, row: Rect, control: Rect, label_height: f32) {
     });
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn record_card(ui: &Ui, outer: Rect, content: Rect) {
     push(ui, cards_id(), (outer, content));
 }
 
 /// Collects one frame's measurements, discarding the previous frame's.
-#[cfg(test)]
+#[cfg(any(test, feature = "bench"))]
 fn push<T: 'static + Clone + Send + Sync>(ui: &Ui, id: egui::Id, value: T) {
     let time = ui.input(|input| input.time);
     ui.ctx().data_mut(|data| {

@@ -541,7 +541,7 @@ mod tests {
         older.created = "20240101-000000".into();
         let mut newer = sample();
         newer.created = "20240102-000000".into();
-        let mut entries = vec![
+        let mut entries = [
             Entry {
                 manifest: older,
                 path: PathBuf::from("z.json"),

@@ -1,0 +1,91 @@
+{
+  "files": [
+    {
+      "folder": "kokoro-82m-v1-0-fp32",
+      "model": "Kokoro 82M · Full Precision",
+      "name": "golden-0.wav",
+      "samples": 39600,
+      "sentence": "Hello world.",
+      "sha256": "887325e5563f9f40995dd04a5b7c559177827d8435ee81e33c0d05ab9770726a"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-fp32",
+      "model": "Kokoro 82M · Full Precision",
+      "name": "golden-1.wav",
+      "samples": 79200,
+      "sentence": "The quick brown fox jumps over the lazy dog.",
+      "sha256": "f4a0cc7cabbe932d18ae2288f91d944ab5e45a967a85e6d2d856917c73fd2086"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-fp32",
+      "model": "Kokoro 82M · Full Precision",
+      "name": "golden-2.wav",
+      "samples": 150600,
+      "sentence": "Mr. Smith paid $3.50 on Jan. 5, 2024!",
+      "sha256": "e5879bf6aaf80c3f5266e0bcdab49487a850692b615478e0b8b12c7489858e63"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-fp32",
+      "model": "Kokoro 82M · Full Precision",
+      "name": "golden-3.wav",
+      "samples": 49200,
+      "sentence": "She said, “Wait… what?”",
+      "sha256": "d9c9819a2a6c604eb834612eadee05ca7296d10428678d9df3ddf5298daf52fc"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-fp32",
+      "model": "Kokoro 82M · Full Precision",
+      "name": "golden-4.wav",
+      "samples": 81600,
+      "sentence": "Kokoro runs entirely offline on your machine.",
+      "sha256": "d0f23f62ff15d8dec6940c80d9a59b8e87c5e836591547d1d56fb1298df53606"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-int8",
+      "model": "Kokoro 82M · Quantized (int8)",
+      "name": "golden-0.wav",
+      "samples": 39600,
+      "sentence": "Hello world.",
+      "sha256": "ac6b9457be94150e2b2ac5f70b2daaaa08b66adc33cb65ffd68b1f76c2925dc2"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-int8",
+      "model": "Kokoro 82M · Quantized (int8)",
+      "name": "golden-1.wav",
+      "samples": 79800,
+      "sentence": "The quick brown fox jumps over the lazy dog.",
+      "sha256": "dfa3225afe98b4ea904ce03eb25dfb8912824b15aee76f26e0f1bd296ad42e93"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-int8",
+      "model": "Kokoro 82M · Quantized (int8)",
+      "name": "golden-2.wav",
+      "samples": 150000,
+      "sentence": "Mr. Smith paid $3.50 on Jan. 5, 2024!",
+      "sha256": "a1b7aaa2e3bb5ebe01dad1fe2adfba838aa5f726a8ac1d57be2fe8c1540192c5"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-int8",
+      "model": "Kokoro 82M · Quantized (int8)",
+      "name": "golden-3.wav",
+      "samples": 48600,
+      "sentence": "She said, “Wait… what?”",
+      "sha256": "c9fafc8ad5590cb4c0e0045c29f4d37a2be768a93ce04fe1a91e82e2b1343014"
+    },
+    {
+      "folder": "kokoro-82m-v1-0-int8",
+      "model": "Kokoro 82M · Quantized (int8)",
+      "name": "golden-4.wav",
+      "samples": 81600,
+      "sentence": "Kokoro runs entirely offline on your machine.",
+      "sha256": "b781da7ffcd0ef9dcf7507dfdaef943105d0014e3add5ed2658f8b1c59e5557f"
+    }
+  ],
+  "folder": "C:/Users/main/AppData/Roaming/com.peaktss.studio/golden",
+  "format": "wav",
+  "loudness_target_lufs": -16.0,
+  "note": "Written by bench-engine from the unchanged export path; the audio itself is not in git.",
+  "sample_rate": 24000,
+  "speed": 1.0,
+  "voice": "af_heart"
+}

@@ -59,7 +59,7 @@ impl WorkerHandle {
     ///
     /// Used by the headless layout tests: commands are dropped and nothing
     /// spawns a thread or touches the ONNX runtime.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     pub fn inert() -> Self {
         let (tx, _rx) = std::sync::mpsc::channel();
         Self {

@@ -355,8 +355,10 @@ mod tests {
 
     #[test]
     fn a_job_is_retried_three_times_then_isolated() {
-        let mut queue = BatchQueue::default();
-        queue.paused = false;
+        let mut queue = BatchQueue {
+            paused: false,
+            ..BatchQueue::default()
+        };
         let path = script("retry");
         let index = queue.add(path.clone()).expect("add");
         queue.output_dir = std::env::temp_dir();
@@ -455,10 +457,12 @@ mod tests {
 
     #[test]
     fn per_job_folders_use_a_safe_script_stem() {
-        let mut queue = BatchQueue::default();
-        queue.paused = false;
-        queue.per_job_folder = true;
-        queue.output_dir = PathBuf::from("C:\\out");
+        let mut queue = BatchQueue {
+            paused: false,
+            per_job_folder: true,
+            output_dir: PathBuf::from("C:\\out"),
+            ..BatchQueue::default()
+        };
         queue.add(script("per-job-folder")).expect("add");
         // The temp file stem carries the sanitised tag; the start folder must be
         // a direct child of the chosen base and must not contain separators.

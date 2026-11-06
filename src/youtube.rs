@@ -32,17 +32,12 @@ const CAPTIONS_URL: &str = "https://www.googleapis.com/upload/youtube/v3/caption
 const THUMBNAILS_URL: &str = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set";
 const MAX_THUMBNAIL: u64 = 2 * 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Privacy {
     Public,
     Unlisted,
+    #[default]
     Private,
-}
-
-impl Default for Privacy {
-    fn default() -> Self {
-        Self::Private
-    }
 }
 
 impl Privacy {
@@ -807,7 +802,7 @@ fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
         ) -> i32;
         fn LocalFree(memory: *mut c_void) -> *mut c_void;
     }
-    let mut input = Blob {
+    let input = Blob {
         size: data.len() as u32,
         data: data.as_ptr() as *mut u8,
     };
@@ -817,7 +812,7 @@ fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
     };
     let ok = unsafe {
         CryptProtectData(
-            &mut input,
+            &input,
             ptr::null(),
             ptr::null(),
             ptr::null_mut(),
@@ -860,7 +855,7 @@ fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
         ) -> i32;
         fn LocalFree(memory: *mut c_void) -> *mut c_void;
     }
-    let mut input = Blob {
+    let input = Blob {
         size: data.len() as u32,
         data: data.as_ptr() as *mut u8,
     };
@@ -870,7 +865,7 @@ fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
     };
     let ok = unsafe {
         CryptUnprotectData(
-            &mut input,
+            &input,
             ptr::null_mut(),
             ptr::null(),
             ptr::null_mut(),

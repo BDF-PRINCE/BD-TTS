@@ -20,3 +20,4 @@ __pycache__/
 /scripts/*.exe
 /scripts/*.pdb
 /.cargo-*.log
+/.bench-*.log

@@ -64,7 +64,7 @@ fn run_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         |ui| {
             if let Some(live) = &app.live {
                 let progress = &live.progress;
-                form(ui, theme, "Stage", &progress.stage.label());
+                form(ui, theme, "Stage", progress.stage.label());
                 form(ui, theme, "Progress", &progress.percent_label());
                 form(
                     ui,

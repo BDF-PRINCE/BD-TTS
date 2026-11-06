@@ -445,10 +445,6 @@ pub fn split_phonemes(text: &str, limit: usize) -> Vec<String> {
 mod tests {
     use super::*;
 
-    fn texts(chunks: &[Chunk]) -> Vec<&str> {
-        chunks.iter().map(|chunk| chunk.text.as_str()).collect()
-    }
-
     #[test]
     fn abbreviations_stay_inside_a_sentence() {
         let result = split_sentences("Dr. Smith arrived at 3 p.m. He was late.");

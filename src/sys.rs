@@ -159,22 +159,6 @@ fn system_times() -> Option<(u64, u64)> {
     None
 }
 
-#[cfg(test)]
-mod cpu_tests {
-    use super::cpu_percent;
-
-    #[test]
-    fn cpu_percent_uses_the_busy_share_of_the_delta() {
-        // 1000 ticks elapsed, of which 200 were idle: 80 % busy.
-        assert_eq!(cpu_percent((100, 1_000), (300, 2_000)), Some(80.0));
-        assert_eq!(cpu_percent((0, 0), (0, 0)), None);
-        // A counter that appears to go backwards cannot produce a negative or
-        // nonsensical percentage.
-        assert_eq!(cpu_percent((500, 9_000), (100, 8_000)), None);
-        assert_eq!(cpu_percent((0, 100), (0, 100)), None);
-    }
-}
-
 #[cfg(windows)]
 pub fn physical_cores() -> Option<usize> {
     use std::ffi::c_void;
@@ -469,4 +453,20 @@ pub fn set_dark_title_bar(dark: bool) -> bool {
 #[cfg(not(windows))]
 pub fn set_dark_title_bar(_dark: bool) -> bool {
     false
+}
+
+#[cfg(test)]
+mod cpu_tests {
+    use super::cpu_percent;
+
+    #[test]
+    fn cpu_percent_uses_the_busy_share_of_the_delta() {
+        // 1000 ticks elapsed, of which 200 were idle: 80 % busy.
+        assert_eq!(cpu_percent((100, 1_000), (300, 2_000)), Some(80.0));
+        assert_eq!(cpu_percent((0, 0), (0, 0)), None);
+        // A counter that appears to go backwards cannot produce a negative or
+        // nonsensical percentage.
+        assert_eq!(cpu_percent((500, 9_000), (100, 8_000)), None);
+        assert_eq!(cpu_percent((0, 100), (0, 100)), None);
+    }
 }

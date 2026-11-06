@@ -6,6 +6,30 @@ rust-version = "1.87"
 description = "BD-TTS: ultra-minimal offline Kokoro text-to-speech for the desktop"
 license = "MIT"
 
+[lib]
+name = "bd_tts"
+path = "src/lib.rs"
+
+[[bin]]
+name = "bd-tts"
+path = "src/main.rs"
+
+# Measurement programs. They are never packaged: both require the `bench`
+# feature, so a plain `cargo build` produces only `bd-tts`.
+[[bin]]
+name = "bench-ui"
+path = "src/bin/bench-ui.rs"
+required-features = ["bench"]
+
+[[bin]]
+name = "bench-engine"
+path = "src/bin/bench-engine.rs"
+required-features = ["bench"]
+
+[features]
+# Enables the benchmark programs and the headless constructors they need.
+bench = []
+
 [dependencies]
 eframe = { version = "0.37", default-features = false, features = [
     "default_fonts",
@@ -49,10 +73,19 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 sha2 = "0.11.0"
 getrandom = "0.3"
 
+# Debug builds are for development only: dependencies stay fully optimised,
+# while this crate compiles quickly enough to iterate. Never judge speed here.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
 [profile.release]
 lto = "fat"
 codegen-units = 1
 strip = true
+# abort still runs the panic hook first, so the crash note is written.
 panic = "abort"
 
 # Fast iteration profile: release optimisations without the long fat-LTO link.

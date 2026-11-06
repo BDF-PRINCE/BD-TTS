@@ -912,10 +912,10 @@ fn presets_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
             Ok(path) => {
                 ui.horizontal(|ui| {
                     widgets::tiny(ui, theme, format!("Audition: {}", path.display()));
-                    if widgets::ghost_button(ui, theme, "Play audition").clicked() {
-                        if app.production.preview_playback.load(path) {
-                            app.production.preview_playback.play();
-                        }
+                    if widgets::ghost_button(ui, theme, "Play audition").clicked()
+                        && app.production.preview_playback.load(path)
+                    {
+                        app.production.preview_playback.play();
                     }
                 });
             }

@@ -379,7 +379,7 @@ impl App {
     ///
     /// The layout tests drive [`App::draw`] against this so they measure the
     /// real UI code without a worker thread or a GPU.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "bench"))]
     pub fn headless() -> Self {
         let mut cfg = Config::default();
         // An existing folder keeps the output card's error line out of the way;

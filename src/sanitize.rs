@@ -136,11 +136,7 @@ fn strip_fences_and_markers(input: &str) -> String {
     }
     // Fence markers are structural; remove the emphasis/table characters that
     // remain once the content is preserved.
-    out.replace('*', " ")
-        .replace('_', " ")
-        .replace('~', " ")
-        .replace('`', " ")
-        .replace('|', " ")
+    out.replace(['*', '_', '~', '`', '|'], " ")
 }
 
 fn ordered_marker(content: &str) -> Option<(bool, &str)> {
@@ -439,10 +435,10 @@ pub fn ordinal_words(number: u64) -> Option<String> {
         return Some(word.to_string());
     }
     // Replace the final word of the cardinal with its ordinal form.
-    if number % 100 == 0 {
+    if number.is_multiple_of(100) {
         return Some(format!("{cardinal}th"));
     }
-    if number % 10 == 0 {
+    if number.is_multiple_of(10) {
         return Some(format!("{}ieth", cardinal.trim_end_matches('y')));
     }
     let mut words: Vec<&str> = cardinal.split_whitespace().collect();

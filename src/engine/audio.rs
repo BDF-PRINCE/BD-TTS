@@ -86,14 +86,7 @@ impl Spool {
         if samples.is_empty() {
             return Ok(());
         }
-        let fade = ((FADE_MS / 1000.0) * NATIVE_RATE as f32).round() as usize;
-        let fade = fade.min(samples.len() / 2);
-        for i in 0..fade {
-            let gain = i as f32 / fade as f32;
-            samples[i] *= gain;
-            let last = samples.len() - 1 - i;
-            samples[last] *= gain;
-        }
+        apply_edge_fades(samples);
         let frames = samples.len() as u64;
         self.write_samples(samples)?;
         self.record_section(frames);
@@ -155,7 +148,9 @@ impl Spool {
         self.frames
     }
 
-    fn write_samples(&mut self, samples: &[f32]) -> Result<()> {
+    /// Writes raw samples to the spool. `append_chunk` is this plus the fades
+    /// and the section bookkeeping; the benchmark times both halves separately.
+    pub fn write_samples(&mut self, samples: &[f32]) -> Result<()> {
         encode_samples(samples, &mut self.byte_buf);
         self.writer
             .write_all(&self.byte_buf)
@@ -177,6 +172,24 @@ impl Spool {
         let path = self.path.clone();
         let seconds = self.frames as f64 / NATIVE_RATE as f64;
         Ok((path, seconds))
+    }
+}
+
+/// The 5 ms fade at both edges of a synthesised chunk, applied in place.
+///
+/// Extracted so the benchmark can time it on its own; `append_chunk` calls it
+/// with exactly the same numbers it applied before.
+pub fn apply_edge_fades(samples: &mut [f32]) {
+    if samples.is_empty() {
+        return;
+    }
+    let fade = ((FADE_MS / 1000.0) * NATIVE_RATE as f32).round() as usize;
+    let fade = fade.min(samples.len() / 2);
+    for i in 0..fade {
+        let gain = i as f32 / fade as f32;
+        samples[i] *= gain;
+        let last = samples.len() - 1 - i;
+        samples[last] *= gain;
     }
 }
 
