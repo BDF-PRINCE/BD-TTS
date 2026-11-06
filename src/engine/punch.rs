@@ -220,9 +220,12 @@ pub fn run(
     let old_seconds = old_frames as f64 / f64::from(spec.sample_rate);
     let new_seconds = new_frames as f64 / f64::from(spec.sample_rate);
     let start_s = manifest.chunks[request.segment_index].start_s;
-    manifest.chunks[request.segment_index].end_s = start_s + new_seconds;
-    manifest.chunks[request.segment_index].text = spoken_text.clone();
-    for chunk in manifest.chunks.iter_mut().skip(request.segment_index + 1) {
+    // The manifest was just read from disk, so this is the only owner and the
+    // in-place edit costs nothing.
+    let chunks = std::sync::Arc::make_mut(&mut manifest.chunks);
+    chunks[request.segment_index].end_s = start_s + new_seconds;
+    chunks[request.segment_index].text = spoken_text.clone();
+    for chunk in chunks.iter_mut().skip(request.segment_index + 1) {
         chunk.start_s += delta;
         chunk.end_s += delta;
     }

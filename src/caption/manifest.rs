@@ -9,6 +9,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::error::{AppError, Result};
 use crate::json::{field, Json};
@@ -46,7 +47,10 @@ pub struct Manifest {
     pub text_path: Option<PathBuf>,
     /// `yyyymmdd-hhmmss`, local time, also part of the file name.
     pub created: String,
-    pub chunks: Vec<ChunkTiming>,
+    /// Shared, not owned: the Captions page copies a manifest several times a
+    /// frame, and cloning thousands of segment strings there cost more than
+    /// the rest of the page. Copying one reference is free.
+    pub chunks: Arc<Vec<ChunkTiming>>,
 }
 
 /// A row in the Captions source dropdown.
@@ -77,7 +81,7 @@ impl Manifest {
             speed,
             text_path: None,
             created: paths::timestamp_compact(),
-            chunks,
+            chunks: Arc::new(chunks),
         }
     }
 
@@ -122,7 +126,7 @@ impl Manifest {
     /// starts stay exact at every chunk boundary and pause.
     pub fn cues(&self, settings: &CueSettings) -> Vec<Cue> {
         let mut words: Vec<CueWord> = Vec::new();
-        for chunk in &self.chunks {
+        for chunk in self.chunks.iter() {
             words.extend(chunk_words(chunk));
         }
         let audio_ms = (self.duration_s * 1_000.0).round().max(0.0) as u64;
@@ -384,7 +388,7 @@ fn from_json(text: &str) -> std::result::Result<Manifest, String> {
         speed,
         text_path,
         created,
-        chunks,
+        chunks: Arc::new(chunks),
     })
 }
 

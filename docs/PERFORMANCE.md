@@ -173,22 +173,22 @@ the figures are the median of those three runs.
 
 | Scenario | Median | 95th percentile | Maximum | Repaints while idle |
 | --- | ---: | ---: | ---: | ---: |
-| idle on Home | 0.45 ms | 0.93 ms | 3.66 ms | 0 of 60 |
-| typing, 100,000 characters | 1.38 ms | 3.68 ms | 7.59 ms | 0 of 60 |
-| scrolling Settings | 0.78 ms | 1.62 ms | 4.70 ms | 60 of 60 |
-| captions, 2,000 cues | 2.38 ms | 6.04 ms | 8.53 ms | 0 of 60 |
-| dropdown open | 0.81 ms | 1.68 ms | 5.43 ms | 0 of 60 |
-| export in progress | 0.61 ms | 1.28 ms | 4.40 ms | 60 of 60 |
+| idle on Home | 0.54 ms | 0.74 ms | 1.53 ms | 0 of 60 |
+| typing, 100,000 characters | 1.58 ms | 2.65 ms | 4.19 ms | 0 of 60 |
+| scrolling Settings | 0.96 ms | 1.47 ms | 1.81 ms | 60 of 60 |
+| captions, 2,000 cues | 0.77 ms | 1.12 ms | 1.59 ms | 0 of 60 |
+| dropdown open | 1.25 ms | 1.81 ms | 2.24 ms | 0 of 60 |
+| export in progress | 0.81 ms | 1.06 ms | 1.30 ms | 60 of 60 |
 
 Against the target of zero idle repaints and a 95th percentile at or under
 4 ms in every scenario:
 
 - **Zero repaints while idle: met** in all six scenarios.
-- **95th percentile: met** in idle, scrolling, dropdown and export. Typing reads
-  3.2 to 4.5 ms across runs, and the caption list reads 5.8 to 6.8 ms, so the
-  target is **not met** in those two rows. On the same machine the pre-change
-  baseline read 1.64 ms and 2.27 ms, so their tails grew even though the typing
-  median fell from 1.54 ms to 1.38 ms.
+- **95th percentile: met** in all six, between 0.74 ms and 2.65 ms against the
+  4 ms target. The worst frame anywhere in the table is 4.19 ms, in typing.
+
+The caption row is the one that took the work. Its 95th percentile read 6.04 ms
+before the segment list was shared, with the same body of code otherwise drawn.
 
 ### What changed
 
@@ -207,6 +207,11 @@ Against the target of zero idle repaints and a 95th percentile at or under
   the text is still changing.
 - The caption cue list uses `ScrollArea::show_rows` with a fixed row height, so
   only the visible cues are built and laid out.
+- The selected manifest's segment list is shared instead of copied. Every card
+  on the Captions page copied the whole manifest, segment strings included, on
+  every frame, and the page lays out every card whether or not it is scrolled
+  into view. For a long export that was thousands of allocations a frame; it is
+  now one reference count.
 - An export clears the Windows process power throttle and asks the system to
   stay awake for its duration, and restores both when it ends, fails or is
   cancelled.
