@@ -771,12 +771,23 @@ fn timeline_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect 
             let mut row_seek: Option<u64> = None;
             let mut play_from: Option<u64> = None;
             let position_ms = page.playback.position().as_millis() as u64;
+            // A feature-length export leaves thousands of cues, and every row
+            // is a full set of editable controls. Only the rows on screen are
+            // built; the row height is fixed so the scrollbar stays honest.
+            //
+            // The timeline is inside the page column, not the whole window: at
+            // 150 % it can be about 330 pt wide. Below 620 the fixed controls
+            // and the text field cannot share a line, so the text gets its own
+            // full-width row and the row is twice as tall.
+            let compact = child.available_width() < 620.0;
+            let row_height = if compact { 84.0 } else { 52.0 };
+            let rows = page.cues.len();
             egui::ScrollArea::vertical()
                 .id_salt("caption_timeline")
                 .auto_shrink([false, false])
                 .max_height(TIMELINE_HEIGHT)
-                .show(&mut child, |ui| {
-                    if page.cues.is_empty() {
+                .show_rows(&mut child, row_height, rows, |ui, range| {
+                    if rows == 0 {
                         widgets::secondary(
                             ui,
                             theme,
@@ -784,12 +795,13 @@ fn timeline_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect 
                         );
                         return;
                     }
-                    // The timeline is inside the page column, not the whole
-                    // window: at 150 % it can be about 330 pt wide. Below 620
-                    // the fixed controls and the text field cannot share a
-                    // line, so the text gets its own full-width row.
-                    let compact = ui.available_width() < 620.0;
-                    for (index, cue) in page.cues.iter_mut().enumerate() {
+                    for (index, cue) in page
+                        .cues
+                        .iter_mut()
+                        .enumerate()
+                        .skip(range.start)
+                        .take(range.len())
+                    {
                         let active = position_ms >= cue.start_ms && position_ms < cue.end_ms;
                         let frame = egui::Frame::NONE
                             .fill(if active { theme.accent_bg } else { egui::Color32::TRANSPARENT })
@@ -897,7 +909,6 @@ fn timeline_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect 
                                 page.dirty = true;
                             }
                         });
-                        ui.add_space(2.0);
                     }
                 });
             let used = child.min_rect();

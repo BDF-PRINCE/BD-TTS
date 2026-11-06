@@ -15,7 +15,7 @@ use crate::batch::BatchQueue;
 use crate::config::{Config, Format};
 use crate::engine::cache::{self, CacheStats};
 use crate::engine::export::{ExportRequest, ExportStats};
-use crate::engine::progress::LiveJob;
+use crate::engine::progress::{JobProgress, LiveJob};
 use crate::engine::punch::PunchRequest;
 use crate::engine::worker::{self, Command, EngineStatus, Event, WorkerHandle};
 use crate::models::{self, ModelInfo};
@@ -23,6 +23,7 @@ use crate::paths;
 use crate::preset::VoicePreset;
 use crate::sanitize::Pronunciation;
 use crate::session::{InterruptedJob, SessionStore};
+use crate::story::StoryCache;
 use crate::sys::CpuMeter;
 use crate::telemetry::{self, BenchmarkSample};
 use crate::theme::{self, Theme, ThemeId};
@@ -215,6 +216,18 @@ pub struct App {
     pub version: &'static str,
     /// Rects captured during a frame; only the headless tests set it.
     pub probe: Option<LayoutProbe>,
+    /// Word and character counts, planned chunks and the duration estimate.
+    pub story: StoryCache,
+    /// Size of each model's files, so the Voice card never touches the disk.
+    pub model_sizes: BTreeMap<String, u64>,
+    /// Model, voice and phonemizer discovery, running off the interface thread.
+    scan: Option<Receiver<ScanOutcome>>,
+    /// Coarse clock behind the text readouts.
+    readout: Option<(Instant, Duration)>,
+    /// When the last progress update was drawn, for the ten-per-second limit.
+    progress_shown: Option<Instant>,
+    /// Whether the window had focus on the previous frame.
+    was_focused: bool,
 }
 
 impl App {
@@ -262,22 +275,16 @@ impl App {
             });
         }
 
-        let models = models::scan(&cfg.folders.models_dir);
-        tracing::info!(
-            dir = %cfg.folders.models_dir.display(),
-            models = models.len(),
-            "models scanned"
-        );
-        let model_index = pick_model(&models, cfg.last.model.as_deref());
-        let (voices, voices_error) = match model_index.and_then(|i| models.get(i)) {
-            Some(model) => match models::list_voices(&model.voices) {
-                Ok(list) => (list, None),
-                Err(e) => (BTreeMap::new(), Some(e.to_string())),
-            },
-            None => (BTreeMap::new(), None),
-        };
-        let available: Vec<String> = voices.values().flatten().cloned().collect();
-        let voice = pick_voice(&available, cfg.last.voice.as_deref());
+        // Discovery, the voice list and the phonemizer all touch the disk and
+        // can take a second on a cold or network folder, so they run on a
+        // worker thread: the window is shown before any of it finishes and the
+        // lists fill in as the answer arrives.
+        let (scan, immediate_scan) = start_scan(&cfg.folders.models_dir, cc.egui_ctx.clone());
+        let models: Vec<ModelInfo> = Vec::new();
+        let model_index = None;
+        let voices = BTreeMap::new();
+        let voices_error: Option<String> = None;
+        let voice: Option<String> = None;
 
         let ctx = cc.egui_ctx.clone();
         let (tx, rx) = channel::<Event>();
@@ -287,22 +294,10 @@ impl App {
             idle_minutes: cfg.performance.idle_unload_minutes,
         });
 
-        let status = match model_index {
-            Some(_) => EngineStatus::Loading,
-            None => EngineStatus::NoModel,
-        };
-
-        // Surface a missing espeak-ng at start-up rather than at the first export.
-        let notice = match worker::preload_phonemizer() {
-            Ok(()) => {
-                tracing::info!("espeak-ng ready");
-                note
-            }
-            Err(e) => {
-                tracing::warn!("espeak-ng unavailable: {e}");
-                Some(e.to_string())
-            }
-        };
+        // Nothing is known about the models yet; the scan replaces this as soon
+        // as it has an answer.
+        let status = EngineStatus::Loading;
+        let notice = note;
 
         // Zoom is applied exactly once, here, and later only when the setting
         // changes. It multiplies the native scale, so a 125 % or 150 % Windows
@@ -368,10 +363,18 @@ impl App {
             paste_pending: false,
             version: env!("CARGO_PKG_VERSION"),
             probe: None,
+            story: StoryCache::default(),
+            model_sizes: BTreeMap::new(),
+            scan,
+            readout: None,
+            progress_shown: None,
+            was_focused: false,
         };
         app.applied_theme = app.cfg.appearance.theme;
         app.applied_accent = app.cfg.appearance.accent;
-        app.last_model_request();
+        if let Some(outcome) = immediate_scan {
+            app.apply_scan_outcome(outcome);
+        }
         app
     }
 
@@ -447,6 +450,12 @@ impl App {
             paste_pending: false,
             version: env!("CARGO_PKG_VERSION"),
             probe: None,
+            story: StoryCache::default(),
+            model_sizes: BTreeMap::new(),
+            scan: None,
+            readout: None,
+            progress_shown: None,
+            was_focused: false,
             cfg,
         }
     }
@@ -488,9 +497,13 @@ impl App {
     }
 
     /// Re-scans the models folder, keeping the selection when it still exists.
+    ///
+    /// Only ever called from an explicit action (Settings, or a folder that was
+    /// just changed); the draw function itself never scans.
     pub fn rescan_models(&mut self) {
         let previous = self.selected_model().map(|m| m.id.clone());
         self.models = models::scan(&self.cfg.folders.models_dir);
+        self.refresh_model_sizes();
         if self.models.is_empty() {
             self.model_index = None;
             self.voices.clear();
@@ -900,40 +913,49 @@ impl App {
     }
 
     fn drain_events(&mut self) {
+        // Progress arrives per chunk and per stage change. Keeping only the
+        // newest per frame, and applying at most one per tenth of a second,
+        // means the interface never repaints faster than a person reads.
+        let mut events = Vec::new();
+        let mut progress: Option<Box<JobProgress>> = None;
         while let Ok(event) = self.events.try_recv() {
             match event {
+                Event::Progress(job) => progress = Some(job),
+                other => events.push(other),
+            }
+        }
+        for event in events {
+            self.handle_event(event);
+        }
+        if let Some(job) = progress {
+            let now = Instant::now();
+            let due = self
+                .progress_shown
+                .is_none_or(|shown| now.duration_since(shown) >= Duration::from_millis(100));
+            let complete = job.total > 0 && job.done >= job.total;
+            if due || complete {
+                self.progress_shown = Some(now);
+                self.apply_progress(*job);
+            }
+        }
+        // A manually started export may have completed while the production
+        // queue was waiting for the engine. Let queued scripts continue now.
+        if !self.production.batch.paused && !self.engine_busy() {
+            self.pump_batch();
+        }
+    }
+
+    fn handle_event(&mut self, event: Event) {
+        match event {
                 Event::Status(status) => {
                     if self.engine_busy() && !matches!(status, EngineStatus::Generating) {
-                        continue;
+                        return;
                     }
                     self.status = status;
                 }
-                Event::Progress(job) => {
-                    if let Some(live) = self.live.as_mut() {
-                        live.progress = *job;
-                    } else {
-                        let mut live = LiveJob::starting();
-                        live.progress = *job;
-                        self.live = Some(live);
-                    }
-                    if let Some(live) = &self.live {
-                        if let Some(session) = &self.session {
-                            session.save_partial(InterruptedJob {
-                                stage: live.progress.stage.label().to_string(),
-                                done: live.progress.done,
-                                total: live.progress.total,
-                                chars_done: live.progress.chars_done,
-                                chars_total: live.progress.chars_total,
-                                note: if self.active_batch.is_some() {
-                                    "production queue".to_string()
-                                } else {
-                                    "editor export".to_string()
-                                },
-                            });
-                        }
-                    }
-                    self.capture_sample();
-                }
+                // Progress never reaches here: `drain_events` keeps only the
+                // newest update and applies it through `apply_progress`.
+                Event::Progress(_) => {}
                 Event::Finished(outcome) => {
                     self.exporting = false;
                     self.live = None;
@@ -1022,13 +1044,36 @@ impl App {
                     self.previewing = false;
                     self.preview_result = Some(Err(message));
                 }
+        }
+    }
+
+    /// Applies one progress update: the live job, the crash-recovery note and
+    /// the once-a-second dashboard sample.
+    fn apply_progress(&mut self, job: JobProgress) {
+        if let Some(live) = self.live.as_mut() {
+            live.progress = job;
+        } else {
+            let mut live = LiveJob::starting();
+            live.progress = job;
+            self.live = Some(live);
+        }
+        if let Some(live) = &self.live {
+            if let Some(session) = &self.session {
+                session.save_partial(InterruptedJob {
+                    stage: live.progress.stage.label().to_string(),
+                    done: live.progress.done,
+                    total: live.progress.total,
+                    chars_done: live.progress.chars_done,
+                    chars_total: live.progress.chars_total,
+                    note: if self.active_batch.is_some() {
+                        "production queue".to_string()
+                    } else {
+                        "editor export".to_string()
+                    },
+                });
             }
         }
-        // A manually started export may have completed while the production
-        // queue was waiting for the engine. Let queued scripts continue now.
-        if !self.production.batch.paused && !self.engine_busy() {
-            self.pump_batch();
-        }
+        self.capture_sample();
     }
 
     fn sync_appearance(&mut self, ctx: &egui::Context) {
@@ -1109,6 +1154,11 @@ impl App {
     /// window size.
     pub fn draw(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
+        self.apply_scan(&ctx);
+        // Counts, chunk packing and the duration estimate are recomputed only
+        // when their source changed, and never on this thread for a long story.
+        self.story
+            .sync(&self.text, &self.dictionary, self.cfg.last.speed, &ctx);
         self.drain_events();
         self.sync_appearance(&ctx);
         self.sync_title_bar();
@@ -1178,9 +1228,20 @@ impl App {
             self.debug_panel(&ctx);
         }
 
-        if self.exporting || matches!(self.status, EngineStatus::Loading) {
-            ctx.request_repaint_after(Duration::from_millis(100));
+        // A running export may move the bar, so it may ask for thirty frames a
+        // second; the loading note is text only and refreshes four times.
+        if self.exporting {
+            ctx.request_repaint_after(Duration::from_millis(33));
+        } else if matches!(self.status, EngineStatus::Loading) {
+            ctx.request_repaint_after(Duration::from_millis(250));
         }
+        // Coming back to the window is the moment a model folder may have
+        // changed underneath us, so that is when the sizes are re-read.
+        let focused = ctx.input(|input| input.focused);
+        if focused && !self.was_focused {
+            self.refresh_model_sizes();
+        }
+        self.was_focused = focused;
         if std::mem::take(&mut self.paste_pending) {
             // The editor asked for focus while it was drawn above, so the paste
             // event lands in the right widget next frame.
@@ -1387,6 +1448,153 @@ impl eframe::App for App {
             c.b() as f32 / 255.0,
             1.0,
         ]
+    }
+}
+
+impl App {
+    /// Reads the sizes of the model files once, so the Voice card can show them
+    /// without a `metadata` call on every frame.
+    fn refresh_model_sizes(&mut self) {
+        for model in &self.models {
+            self.model_sizes
+                .insert(model.id.clone(), models::model_size(model));
+        }
+    }
+
+    /// Takes the finished scan, if there is one.
+    fn apply_scan(&mut self, ctx: &egui::Context) {
+        let Some(receiver) = self.scan.take() else {
+            return;
+        };
+        match receiver.try_recv() {
+            Ok(outcome) => self.apply_scan_outcome(outcome),
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                self.scan = Some(receiver);
+                ctx.request_repaint_after(Duration::from_millis(100));
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                self.status = EngineStatus::NoModel;
+            }
+        }
+    }
+
+    /// Fills in the model list, the voice list and the phonemizer notice once
+    /// the background scan has answered.
+    fn apply_scan_outcome(&mut self, outcome: ScanOutcome) {
+        self.models = outcome.models;
+        self.model_sizes = outcome.sizes;
+        tracing::info!(models = self.models.len(), "models scanned");
+        match outcome.phonemizer {
+            Ok(()) => tracing::info!("espeak-ng ready"),
+            Err(error) => {
+                tracing::warn!("espeak-ng unavailable: {error}");
+                self.notice = Some(error);
+            }
+        }
+        if self.models.is_empty() {
+            self.model_index = None;
+            self.voices.clear();
+            self.voices_error = None;
+            self.voice = None;
+            self.status = EngineStatus::NoModel;
+            return;
+        }
+        let preferred = self.cfg.last.model.clone();
+        self.model_index = pick_model(&self.models, preferred.as_deref());
+        let id = self
+            .selected_model()
+            .map(|model| model.id.clone())
+            .unwrap_or_default();
+        match outcome.voices.get(&id) {
+            Some(Ok(list)) => {
+                self.voices = list.clone();
+                self.voices_error = None;
+            }
+            Some(Err(error)) => {
+                self.voices.clear();
+                self.voices_error = Some(error.clone());
+            }
+            None => {}
+        }
+        let available: Vec<String> = self.voices.values().flatten().cloned().collect();
+        self.voice = pick_voice(&available, self.cfg.last.voice.as_deref());
+        // The engine loads the graph on its own thread; the window has been
+        // interactive since before any of this started.
+        self.last_model_request();
+    }
+
+    /// Elapsed time as the text readouts show it, refreshed four times a
+    /// second so a thirty-per-second bar does not re-format strings nobody can
+    /// read that fast.
+    pub fn readout_elapsed(&mut self) -> Duration {
+        let now = Instant::now();
+        if let Some((at, value)) = self.readout {
+            if now.duration_since(at) < Duration::from_millis(250) {
+                return value;
+            }
+        }
+        let value = self
+            .live
+            .as_ref()
+            .map(|live| live.elapsed())
+            .unwrap_or_default();
+        self.readout = Some((now, value));
+        value
+    }
+}
+
+/// Everything the start-up scan produces, sent back to the interface in one
+/// message.
+struct ScanOutcome {
+    models: Vec<ModelInfo>,
+    sizes: BTreeMap<String, u64>,
+    voices: BTreeMap<String, Result<BTreeMap<String, Vec<String>>, String>>,
+    phonemizer: Result<(), String>,
+}
+
+fn scan_everything(dir: &std::path::Path) -> ScanOutcome {
+    let models = models::scan(dir);
+    let mut sizes = BTreeMap::new();
+    let mut voices = BTreeMap::new();
+    for model in &models {
+        sizes.insert(model.id.clone(), models::model_size(model));
+        voices.insert(
+            model.id.clone(),
+            models::list_voices(&model.voices).map_err(|error| error.to_string()),
+        );
+    }
+    let phonemizer = worker::preload_phonemizer().map_err(|error| error.to_string());
+    ScanOutcome {
+        models,
+        sizes,
+        voices,
+        phonemizer,
+    }
+}
+
+/// Starts the scan on its own thread. The second value is `Some` only when the
+/// thread could not be started, in which case the work was done inline instead
+/// of leaving the window without any models at all.
+fn start_scan(
+    dir: &std::path::Path,
+    ctx: egui::Context,
+) -> (Option<Receiver<ScanOutcome>>, Option<ScanOutcome>) {
+    let (sender, receiver) = channel::<ScanOutcome>();
+    let folder = dir.to_path_buf();
+    let spawned = std::thread::Builder::new()
+        .name("bd-tts-scan".into())
+        .spawn(move || {
+            let outcome = scan_everything(&folder);
+            let _ = sender.send(outcome);
+            // The lists are useless until a frame draws them.
+            ctx.request_repaint();
+        });
+    match spawned {
+        Ok(_) => (Some(receiver), None),
+        Err(error) => {
+            tracing::error!("could not start the model scan: {error}");
+            (None, Some(scan_everything(dir)))
+        }
     }
 }
 

@@ -34,8 +34,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 /// The one header row of the page: title, word count and the import buttons.
 /// It shares the sidebar's header height, so the two dividers line up.
 fn page_head(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
-    let words = app.text.split_whitespace().count();
-    let chars = app.text.chars().count();
+    let stats = app.story.stats();
+    let words = stats.words;
+    let chars = stats.chars;
+    let estimate = stats.duration_label();
     let head = widgets::page_header(ui, theme, "Story text", |ui| {
         // At 150 % scale the title leaves less room than the full counter and
         // two buttons need. Shorten the counter, then drop it, rather than
@@ -44,11 +46,18 @@ fn page_head(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
         if remaining >= 230.0 {
             let text = if remaining < 330.0 {
                 format!("{} w · {} c", thousands(words), thousands(chars))
-            } else {
+            } else if remaining < 470.0 {
                 format!(
                     "{} words · {} characters",
                     thousands(words),
                     thousands(chars)
+                )
+            } else {
+                format!(
+                    "{} words · {} characters · about {}",
+                    thousands(words),
+                    thousands(chars),
+                    estimate
                 )
             };
             let counter = widgets::secondary(ui, theme, text);
@@ -334,7 +343,9 @@ fn voice_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                             format!(
                                 "{} · {}",
                                 version_label(&model.version),
-                                crate::models::human_size(crate::models::model_size(model))
+                                crate::models::human_size(
+                                    app.model_sizes.get(&model.id).copied().unwrap_or(0)
+                                )
                             ),
                         );
                     }

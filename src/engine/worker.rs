@@ -196,9 +196,25 @@ impl Worker {
                     }
                 }
             }
-            Command::Export(request) => self.export(*request),
-            Command::Punch(request) => self.punch(*request),
-            Command::Preview(request) => self.preview(*request),
+            // Generation runs on this thread, so while it lasts the process
+            // must not be throttled for being "inactive" and the machine must
+            // not go to sleep. Both guards undo themselves when the arm ends,
+            // which covers a finished, failed or cancelled job.
+            Command::Export(request) => {
+                let _speed = crate::power::SpeedGuard::new();
+                let _awake = crate::power::AwakeGuard::new();
+                self.export(*request)
+            }
+            Command::Punch(request) => {
+                let _speed = crate::power::SpeedGuard::new();
+                let _awake = crate::power::AwakeGuard::new();
+                self.punch(*request)
+            }
+            Command::Preview(request) => {
+                let _speed = crate::power::SpeedGuard::new();
+                let _awake = crate::power::AwakeGuard::new();
+                self.preview(*request)
+            }
         }
     }
 

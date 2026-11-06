@@ -547,8 +547,12 @@ fn batch_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
 fn sanitizer_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
     let mut preview = false;
     let mut apply = false;
-    let chunks = chunker::chunk_text_with_dictionary(&app.text, &app.dictionary);
-    let words = app.text.split_whitespace().count();
+    // Counts and the planned chunk packing come from the cached story numbers:
+    // re-packing a long story on every frame was the most expensive thing on
+    // this page.
+    let stats = app.story.stats();
+    let words = stats.words;
+    let chunks = stats.chunks;
     widgets::card_titled(
         ui,
         theme,
@@ -560,8 +564,8 @@ fn sanitizer_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect
                 theme,
                 format!(
                     "{words} words · {} characters · {} planned chunks",
-                    app.text.chars().count(),
-                    chunks.len()
+                    stats.chars,
+                    chunks
                 ),
             );
             ui.add_space(theme::SPACE_2);

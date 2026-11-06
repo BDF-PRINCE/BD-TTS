@@ -11,6 +11,10 @@ use crate::ui::widgets;
 /// The rich progress block: stage, chunk count, bar, elapsed, measured speed,
 /// dynamically calculated remaining time and the finish clock.
 pub fn inline(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
+    // The bar may move thirty times a second, but the strings beside it are
+    // read from a clock that ticks four times a second: nobody reads "elapsed"
+    // faster than that, and rebuilding them every frame is wasted work.
+    let elapsed = app.readout_elapsed();
     let Some(live) = app.live.as_ref() else {
         return;
     };
@@ -18,7 +22,7 @@ pub fn inline(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
     let stage = progress.stage.label();
     let percent_label = progress.percent_label();
     let fraction = progress.percent();
-    let elapsed = format_seconds(live.elapsed().as_secs_f64());
+    let elapsed = format_seconds(elapsed.as_secs_f64());
     let remaining = progress.remaining_seconds();
     let eta = remaining.map(|seconds| paths::clock_after(seconds.round() as u64));
     let average = progress.average_chunk_seconds();

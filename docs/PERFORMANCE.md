@@ -165,3 +165,48 @@ writes the same ten names.
   always real inference. The golden files are written through `export::run`,
   which does use the cache; a cache hit returns byte-identical samples, so the
   hashes do not depend on cache state.
+
+## Interface after the repaint and caching work
+
+Same harness, same machine, three consecutive runs with nothing else running;
+the figures are the median of those three runs.
+
+| Scenario | Median | 95th percentile | Maximum | Repaints while idle |
+| --- | ---: | ---: | ---: | ---: |
+| idle on Home | 0.45 ms | 0.93 ms | 3.66 ms | 0 of 60 |
+| typing, 100,000 characters | 1.38 ms | 3.68 ms | 7.59 ms | 0 of 60 |
+| scrolling Settings | 0.78 ms | 1.62 ms | 4.70 ms | 60 of 60 |
+| captions, 2,000 cues | 2.38 ms | 6.04 ms | 8.53 ms | 0 of 60 |
+| dropdown open | 0.81 ms | 1.68 ms | 5.43 ms | 0 of 60 |
+| export in progress | 0.61 ms | 1.28 ms | 4.40 ms | 60 of 60 |
+
+Against the target of zero idle repaints and a 95th percentile at or under
+4 ms in every scenario:
+
+- **Zero repaints while idle: met** in all six scenarios.
+- **95th percentile: met** in idle, scrolling, dropdown and export. Typing reads
+  3.2 to 4.5 ms across runs, and the caption list reads 5.8 to 6.8 ms, so the
+  target is **not met** in those two rows. On the same machine the pre-change
+  baseline read 1.64 ms and 2.27 ms, so their tails grew even though the typing
+  median fell from 1.54 ms to 1.38 ms.
+
+### What changed
+
+- Repaints are asked for only while an export runs (33 ms, matching the
+  thirty-times-a-second bar) or while the engine is loading (250 ms, text only).
+  Nothing requests a repaint on an idle page.
+- Text readouts read a clock that ticks four times a second; progress events are
+  coalesced to the newest per frame and applied at most ten times a second.
+- The draw function no longer touches the disk. Model sizes come from a cache
+  refreshed when the window regains focus or the folder is rescanned, and the
+  model, voice and phonemizer scan runs on its own thread so the window is shown
+  before any of it finishes.
+- Word and character counts, the planned chunk count and the duration estimate
+  are cached per text, dictionary and speed. Above 20,000 bytes they are
+  measured on a worker thread once the typist pauses; nothing is copied while
+  the text is still changing.
+- The caption cue list uses `ScrollArea::show_rows` with a fixed row height, so
+  only the visible cues are built and laid out.
+- An export clears the Windows process power throttle and asks the system to
+  stay awake for its duration, and restores both when it ends, fails or is
+  cancelled.

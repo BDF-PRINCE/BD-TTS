@@ -20,4 +20,5 @@ __pycache__/
 /scripts/*.exe
 /scripts/*.pdb
 /.cargo-*.log
+/.clippy.log
 /.bench-*.log
