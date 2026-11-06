@@ -11,3 +11,12 @@ __pycache__/
 
 # Local backups of release bundles
 /backups/
+
+# Duplicate source snapshots kept on this machine (75 MB of the same trees,
+# DLLs and espeak data that vendor/ already tracks). Never part of a build.
+/version control/
+
+# Build output of the icon helper scripts, and local cargo logs
+/scripts/*.exe
+/scripts/*.pdb
+/.cargo-*.log
