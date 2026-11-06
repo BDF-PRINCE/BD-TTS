@@ -1,6 +1,8 @@
 [package]
 name = "bd-tts"
 version = "0.4.0"
+# `cargo run` starts the app. The benchmark programs need `--bin`.
+default-run = "bd-tts"
 edition = "2021"
 rust-version = "1.87"
 description = "BD-TTS: ultra-minimal offline Kokoro text-to-speech for the desktop"
