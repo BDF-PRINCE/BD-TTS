@@ -1,0 +1,34 @@
+name = "bd-tts"
+product-name = "BD-TTS"
+identifier = "com.bdtts.app"
+version = "0.1.0"
+out-dir = "dist/installers"
+before-packaging-command = "cargo build --release"
+
+[formats]
+formats = ["nsis", "deb", "appimage"]
+
+[icons]
+icons = [
+    "assets/icon.ico",
+    "assets/icon.png",
+]
+
+[resources]
+resources = [
+    { src = "vendor/onnxruntime.dll", target = "." },
+    { src = "vendor/espeak-ng-data", target = "espeak-ng-data" },
+]
+
+[nsis]
+nsis = {}
+
+[deb]
+depends = [
+    "libespeak-ng3",
+]
+section = "sound"
+priority = "optional"
+
+[appimage]
+appimage = {}
