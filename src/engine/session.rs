@@ -11,26 +11,58 @@ use crate::models::ModelInfo;
 
 use super::npy;
 
-/// Locates `onnxruntime.dll` next to the executable (or in `vendor/` while
-/// running from a development build).
+/// File names the ONNX Runtime shared library can have on this platform.
+fn library_names() -> &'static [&'static str] {
+    #[cfg(target_os = "windows")]
+    {
+        &["onnxruntime.dll"]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        &["libonnxruntime.dylib"]
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        &["libonnxruntime.so", "libonnxruntime.so.1"]
+    }
+}
+
+/// Locates the ONNX Runtime library next to the executable (or in `vendor/`
+/// while running from a development build), falling back to a system install.
 pub fn locate_onnxruntime() -> Option<PathBuf> {
-    let mut candidates = Vec::new();
+    let mut dirs: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            candidates.push(dir.join("onnxruntime.dll"));
-            candidates.push(dir.join("vendor").join("onnxruntime.dll"));
+            dirs.push(dir.to_path_buf());
+            dirs.push(dir.join("vendor"));
             let mut up = dir.parent().map(|p| p.to_path_buf());
             for _ in 0..4 {
                 let Some(current) = up else { break };
-                candidates.push(current.join("vendor").join("onnxruntime.dll"));
+                dirs.push(current.join("vendor"));
                 up = current.parent().map(|p| p.to_path_buf());
             }
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("vendor").join("onnxruntime.dll"));
+        dirs.push(cwd.join("vendor"));
+        dirs.push(cwd);
     }
-    candidates.into_iter().find(|p| p.is_file())
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        dirs.push(PathBuf::from("/usr/lib"));
+        dirs.push(PathBuf::from("/usr/local/lib"));
+        dirs.push(PathBuf::from("/usr/lib64"));
+        dirs.push(PathBuf::from("/usr/lib/x86_64-linux-gnu"));
+    }
+    for dir in dirs {
+        for name in library_names() {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
 }
 
 fn environment() -> Result<&'static ort::environment::Environment> {
@@ -39,22 +71,16 @@ fn environment() -> Result<&'static ort::environment::Environment> {
     let entry = ENV.get_or_init(|| {
         let result = match locate_onnxruntime() {
             Some(path) => ort::init_from(&path)
-                .map_err(|e| {
-                    format!(
-                        "Could not load ONNX Runtime from {}: {e}",
-                        path.display()
-                    )
-                })?
+                .map_err(|e| format!("Could not load ONNX Runtime from {}: {e}", path.display()))?
                 .build()
                 .map_err(|e| format!("Could not start ONNX Runtime: {e}")),
-            None => ort::init()
-                .build()
-                .map_err(|e| {
-                    format!(
-                        "onnxruntime.dll was not found next to the executable and could not be \
-                         loaded from the system path: {e}"
-                    )
-                }),
+            None => ort::init().build().map_err(|e| {
+                format!(
+                    "ONNX Runtime ({}) was not found next to the executable and could not \
+                         be loaded from the system path: {e}",
+                    library_names().join(" / ")
+                )
+            }),
         };
         result
     });
@@ -99,10 +125,7 @@ impl Kokoro {
             .map_err(|e| AppError::Model(format!("{}: {e}", model.onnx.display())))?
             .commit_from_file(&model.onnx)
             .map_err(|e| {
-                AppError::Model(format!(
-                    "Could not load {}: {e}",
-                    model.onnx.display()
-                ))
+                AppError::Model(format!("Could not load {}: {e}", model.onnx.display()))
             })?;
 
         let mut tokens_input = None;
@@ -224,8 +247,8 @@ impl Kokoro {
 
         let tokens_tensor = Tensor::from_array((tokens_shape, padded))
             .map_err(|e| AppError::Model(e.to_string()))?;
-        let style_tensor = Tensor::from_array((style_shape, style))
-            .map_err(|e| AppError::Model(e.to_string()))?;
+        let style_tensor =
+            Tensor::from_array((style_shape, style)).map_err(|e| AppError::Model(e.to_string()))?;
         let speed_tensor = Tensor::from_array((vec![1i64], vec![speed]))
             .map_err(|e| AppError::Model(e.to_string()))?;
 

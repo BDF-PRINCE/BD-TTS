@@ -253,7 +253,9 @@ impl CaptionsPage {
 
     /// Polls the decoder without ever blocking a frame.
     pub fn poll_waveform(&mut self, ctx: &egui::Context) {
-        let Some(receiver) = &self.waveform_rx else { return };
+        let Some(receiver) = &self.waveform_rx else {
+            return;
+        };
         ctx.request_repaint_after(Duration::from_millis(100));
         match receiver.try_recv() {
             Ok(Ok(waveform)) => {
@@ -303,10 +305,7 @@ impl CaptionsPage {
             .unwrap_or_else(|| Path::new("."))
             .to_path_buf();
         if let Err(err) = std::fs::create_dir_all(&folder) {
-            self.result = Some(Err(format!(
-                "Cannot create {}: {err}",
-                folder.display()
-            )));
+            self.result = Some(Err(format!("Cannot create {}: {err}", folder.display())));
             return;
         }
         let cues: Vec<srt::Cue> = self
@@ -608,9 +607,7 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 theme,
                 "Characters per line",
                 Some("Longer lines read faster; 42 is the broadcast default."),
-                |ui| {
-                    widgets::styled_slider(ui, theme, &mut chars, 20.0..=60.0, 1.0, 0, "")
-                },
+                |ui| widgets::styled_slider(ui, theme, &mut chars, 20.0..=60.0, 1.0, 0, ""),
             ) {
                 settings.max_line_chars = chars.round() as usize;
             }
@@ -620,9 +617,7 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 theme,
                 "Lines per cue",
                 Some("Two is the usual maximum."),
-                |ui| {
-                    widgets::styled_slider(ui, theme, &mut lines, 1.0..=3.0, 1.0, 0, "")
-                },
+                |ui| widgets::styled_slider(ui, theme, &mut lines, 1.0..=3.0, 1.0, 0, ""),
             ) {
                 settings.max_lines = lines.round() as usize;
             }
@@ -632,9 +627,7 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 theme,
                 "Minimum cue duration",
                 Some("Short cues are widened into the silence that follows them."),
-                |ui| {
-                    widgets::styled_slider(ui, theme, &mut seconds, 0.5..=3.0, 0.1, 1, " s")
-                },
+                |ui| widgets::styled_slider(ui, theme, &mut seconds, 0.5..=3.0, 0.1, 1, " s"),
             ) {
                 settings.min_cue_ms = (seconds * 1_000.0).round() as u64;
             }
@@ -644,7 +637,9 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 "Split at sentence boundaries",
                 Some("Prefer ending a cue on . ! or ?"),
                 |ui| {
-                    ui.add(egui::Checkbox::without_text(&mut settings.split_at_sentences));
+                    ui.add(egui::Checkbox::without_text(
+                        &mut settings.split_at_sentences,
+                    ));
                 },
             );
             let mut offset = settings.offset_ms as f32;
@@ -653,9 +648,7 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 theme,
                 "Timing offset",
                 Some("Shift every cue; compensates encoder delay."),
-                |ui| {
-                    widgets::styled_slider(ui, theme, &mut offset, -500.0..=500.0, 10.0, 0, " ms")
-                },
+                |ui| widgets::styled_slider(ui, theme, &mut offset, -500.0..=500.0, 10.0, 0, " ms"),
             ) {
                 settings.offset_ms = offset.round() as i64;
             }
@@ -669,9 +662,11 @@ fn cue_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
     if app.caption_tab.dirty {
         ui.add_space(theme::SPACE_2);
         ui.label(
-            RichText::new("Timeline edits are kept. Rebuild from timings to apply the settings above.")
-                .font(theme::font_regular(theme::TEXT_SECONDARY))
-                .color(theme.warn),
+            RichText::new(
+                "Timeline edits are kept. Rebuild from timings to apply the settings above.",
+            )
+            .font(theme::font_regular(theme::TEXT_SECONDARY))
+            .color(theme.warn),
         );
     }
     if app.caption_tab.dirty && widgets::link_button(ui, theme, "Rebuild from timings").clicked() {
@@ -1135,7 +1130,10 @@ fn punch_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
     let page = &mut app.caption_tab;
     if page.punch_segment.is_none_or(|index| index >= chunks.len()) {
         page.punch_segment = (!chunks.is_empty()).then_some(0);
-        page.punch_text = chunks.first().map(|chunk| chunk.text.clone()).unwrap_or_default();
+        page.punch_text = chunks
+            .first()
+            .map(|chunk| chunk.text.clone())
+            .unwrap_or_default();
     }
     let mut start = false;
     let rect = widgets::card_titled(
@@ -1261,15 +1259,25 @@ fn style_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
             }) {
                 page.ass_style.shadow = shadow;
             }
-            widgets::form_row(ui, theme, "Alignment", Some("Numpad layout; 2 is bottom centre."), |ui| {
-                egui::ComboBox::from_id_salt("ass_alignment")
-                    .selected_text(format!("{}", page.ass_style.alignment))
-                    .show_ui(ui, |ui| {
-                        for alignment in 1..=9u8 {
-                            ui.selectable_value(&mut page.ass_style.alignment, alignment, format!("{alignment}"));
-                        }
-                    });
-            });
+            widgets::form_row(
+                ui,
+                theme,
+                "Alignment",
+                Some("Numpad layout; 2 is bottom centre."),
+                |ui| {
+                    egui::ComboBox::from_id_salt("ass_alignment")
+                        .selected_text(format!("{}", page.ass_style.alignment))
+                        .show_ui(ui, |ui| {
+                            for alignment in 1..=9u8 {
+                                ui.selectable_value(
+                                    &mut page.ass_style.alignment,
+                                    alignment,
+                                    format!("{alignment}"),
+                                );
+                            }
+                        });
+                },
+            );
             let mut margin = page.ass_style.margin_v as f32;
             if widgets::form_row(ui, theme, "Vertical margin", None, |ui| {
                 widgets::styled_slider(ui, theme, &mut margin, 0.0..=400.0, 2.0, 0, "")

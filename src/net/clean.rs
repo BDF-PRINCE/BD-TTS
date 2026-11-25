@@ -317,7 +317,10 @@ fn tidy_inline_spaces(text: &str) -> String {
             space = false;
             continue;
         }
-        if space && !out.is_empty() && !out.ends_with('\n') && !matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']')
+        if space
+            && !out.is_empty()
+            && !out.ends_with('\n')
+            && !matches!(c, '.' | ',' | ';' | ':' | '!' | '?' | ')' | ']')
         {
             out.push(' ');
         }
@@ -500,7 +503,9 @@ fn ordered(line: &str) -> Option<&str> {
         return None;
     }
     let rest = &line[digits..];
-    let rest = rest.strip_prefix(". ").or_else(|| rest.strip_prefix(") "))?;
+    let rest = rest
+        .strip_prefix(". ")
+        .or_else(|| rest.strip_prefix(") "))?;
     Some(rest)
 }
 
@@ -542,10 +547,7 @@ pub fn collapse_blank_lines(text: &str) -> String {
 
 /// Trims each line and the whole string.
 fn tidy(text: &str) -> String {
-    let lines: Vec<&str> = text
-        .lines()
-        .map(str::trim_end)
-        .collect::<Vec<_>>();
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect::<Vec<_>>();
     lines.join("\n").trim().to_string()
 }
 
@@ -559,7 +561,10 @@ mod tests {
 
     #[test]
     fn entities_are_decoded_once() {
-        assert_eq!(decode_entities("a &amp; b &lt;c&gt; &#65;&#x42;"), "a & b <c> AB");
+        assert_eq!(
+            decode_entities("a &amp; b &lt;c&gt; &#65;&#x42;"),
+            "a & b <c> AB"
+        );
         // An unknown entity is left alone rather than swallowed.
         assert_eq!(decode_entities("&bogus; and &"), "&bogus; and &");
     }
@@ -570,7 +575,10 @@ mod tests {
             links_to_text("see [the post](https://x.test/a) and ![a cat](c.png)"),
             "see the post and a cat"
         );
-        assert_eq!(links_to_text("an [unclosed bracket"), "an [unclosed bracket");
+        assert_eq!(
+            links_to_text("an [unclosed bracket"),
+            "an [unclosed bracket"
+        );
     }
 
     #[test]
@@ -579,7 +587,10 @@ mod tests {
             strip_emphasis("**bold** and *it* and _also_ and ~~no~~ and `code`"),
             "bold and it and also and no and code"
         );
-        assert_eq!(strip_emphasis("call snake_case_name here"), "call snake_case_name here");
+        assert_eq!(
+            strip_emphasis("call snake_case_name here"),
+            "call snake_case_name here"
+        );
     }
 
     #[test]
@@ -644,15 +655,24 @@ mod tests {
             strip_urls("Read <https://reddit.com/r/books> and https://x.test/a?utm=1 now."),
             "Read and now."
         );
-        assert_eq!(strip_urls("see www.example.com, then text"), "see then text");
+        assert_eq!(
+            strip_urls("see www.example.com, then text"),
+            "see then text"
+        );
     }
 
     #[test]
     fn emoji_and_their_modifiers_go_without_eating_text() {
-        assert_eq!(strip_emoji("Great \u{1f600} book \u{1f44d}\u{1f3fd}!"), "Great book!");
+        assert_eq!(
+            strip_emoji("Great \u{1f600} book \u{1f44d}\u{1f3fd}!"),
+            "Great book!"
+        );
         // Emoji removal does not straighten typographic punctuation; that is a
         // separate stage with its own toggle.
-        assert_eq!(strip_emoji("A \u{201c}quoted\u{201d} line"), "A \u{201c}quoted\u{201d} line");
+        assert_eq!(
+            strip_emoji("A \u{201c}quoted\u{201d} line"),
+            "A \u{201c}quoted\u{201d} line"
+        );
     }
 
     #[test]

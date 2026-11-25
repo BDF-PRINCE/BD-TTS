@@ -53,7 +53,8 @@ impl VoicePreset {
         self.name = self.name.trim().to_string();
         self.voice = self.voice.trim().to_string();
         self.speed = if self.speed.is_finite() {
-            self.speed.clamp(crate::config::SPEED_MIN, crate::config::SPEED_MAX)
+            self.speed
+                .clamp(crate::config::SPEED_MIN, crate::config::SPEED_MAX)
         } else {
             1.0
         };
@@ -67,7 +68,8 @@ impl VoicePreset {
         } else {
             1.0
         };
-        self.dictionary.retain(|entry| !entry.from.trim().is_empty());
+        self.dictionary
+            .retain(|entry| !entry.from.trim().is_empty());
         for entry in &mut self.dictionary {
             entry.from = entry.from.trim().to_string();
             entry.to = entry.to.trim().to_string();

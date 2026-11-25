@@ -147,11 +147,8 @@ pub fn run(
 
     let mut spool = Spool::create("export")?;
     let mut audio_cache = SynthesisCache::open();
-    let cache_model = cache::model_key(
-        &request.model.onnx,
-        &request.voices,
-        &request.model.version,
-    );
+    let cache_model =
+        cache::model_key(&request.model.onnx, &request.voices, &request.model.version);
     let synthesis_started = Instant::now();
     let mut chunk_seconds = Vec::with_capacity(chunks.len());
     let mut timings = Vec::with_capacity(chunks.len());
@@ -165,7 +162,8 @@ pub fn run(
 
         for (segment_index, segment) in chunk.segments.iter().enumerate() {
             check_cancel(cancel)?;
-            let phonemes = phoneme::with_espeak(|espeak| espeak.phonemize(&segment.text, language))?;
+            let phonemes =
+                phoneme::with_espeak(|espeak| espeak.phonemize(&segment.text, language))?;
             let known = vocab::known_phonemes(&phonemes);
             let mut segment_spoke = false;
             if !known.trim().is_empty() {
@@ -178,12 +176,8 @@ pub fn run(
                         continue;
                     }
                     let mut samples = {
-                        let key = cache::token_key(
-                            &cache_model,
-                            &request.voice,
-                            request.speed,
-                            &tokens,
-                        );
+                        let key =
+                            cache::token_key(&cache_model, &request.voice, request.speed, &tokens);
                         match audio_cache.get(&key) {
                             Some(samples) => samples,
                             None => {
@@ -291,14 +285,9 @@ fn finish(
     let total = input.chunk_seconds.len() as u32;
     let chars = input.chars;
     let mut temps = Vec::new();
-    let stage = |stage: Stage| ProgressUpdate::stage(
-        stage,
-        total,
-        total,
-        chars,
-        chars,
-        input.generation_seconds,
-    );
+    let stage = |stage: Stage| {
+        ProgressUpdate::stage(stage, total, total, chars, chars, input.generation_seconds)
+    };
 
     check_cancel(input.cancel)?;
     report(stage(Stage::Normalising));
@@ -459,7 +448,8 @@ fn write_text_file(path: &Path, text: &str) -> Result<()> {
     let partial = path.with_extension("txt.partial");
     fs::write(&partial, text.as_bytes())
         .map_err(|e| AppError::io("write the text file", &partial, e))?;
-    paths::replace_file(&partial, path).map_err(|e| AppError::io("move the text into place", path, e))
+    paths::replace_file(&partial, path)
+        .map_err(|e| AppError::io("move the text into place", path, e))
 }
 
 fn unique_temp_file(tag: &str) -> Result<PathBuf> {

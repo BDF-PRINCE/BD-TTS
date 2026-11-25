@@ -98,7 +98,8 @@ pub enum CaptionFormat {
 }
 
 impl CaptionFormat {
-    pub const ALL: [CaptionFormat; 3] = [CaptionFormat::Srt, CaptionFormat::Vtt, CaptionFormat::Ass];
+    pub const ALL: [CaptionFormat; 3] =
+        [CaptionFormat::Srt, CaptionFormat::Vtt, CaptionFormat::Ass];
 
     pub fn label(self) -> &'static str {
         match self {
@@ -218,7 +219,10 @@ fn ass_escape(text: &str) -> String {
 }
 
 fn ass_colour(colour: [u8; 3], alpha: u8) -> String {
-    format!("&H{alpha:02X}{:02X}{:02X}{:02X}", colour[2], colour[1], colour[0])
+    format!(
+        "&H{alpha:02X}{:02X}{:02X}{:02X}",
+        colour[2], colour[1], colour[0]
+    )
 }
 
 fn render_ass(cues: &[Cue], style: &AssStyle) -> String {
@@ -250,7 +254,9 @@ fn render_ass(cues: &[Cue], style: &AssStyle) -> String {
         style.margin_v
     ));
     out.push_str("[Events]\n");
-    out.push_str("Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n");
+    out.push_str(
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n",
+    );
     for cue in cues {
         let text = cue.text.trim();
         if text.is_empty() || cue.end_ms <= cue.start_ms {

@@ -229,7 +229,13 @@ pub fn format_seconds(seconds: f64) -> String {
 mod tests {
     use super::*;
 
-    fn update(done: u32, total: u32, chunk: Option<f64>, chars: usize, seconds: f64) -> ProgressUpdate {
+    fn update(
+        done: u32,
+        total: u32,
+        chunk: Option<f64>,
+        chars: usize,
+        seconds: f64,
+    ) -> ProgressUpdate {
         ProgressUpdate {
             stage: Stage::Synthesizing,
             done,

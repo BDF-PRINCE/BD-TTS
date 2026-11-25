@@ -379,10 +379,9 @@ mod tests {
         );
         assert_eq!(sanitize_stem("   ...   "), None);
         assert_eq!(sanitize_stem(""), None);
-        let long = sanitize_stem(
-            "The quick brown fox jumps over the lazy dog and keeps running far away",
-        )
-        .expect("stem");
+        let long =
+            sanitize_stem("The quick brown fox jumps over the lazy dog and keeps running far away")
+                .expect("stem");
         assert!(long.chars().count() <= MAX_STEM, "got {long:?}");
         assert!(!long.contains(".."));
     }
@@ -460,7 +459,10 @@ mod tests {
         let archived = archive_draft_at(&draft, &history)
             .expect("archive")
             .expect("a non-empty draft is kept");
-        assert!(!draft.exists(), "the working draft must move out of the way");
+        assert!(
+            !draft.exists(),
+            "the working draft must move out of the way"
+        );
         assert_eq!(
             fs::read_to_string(&archived).expect("read archive"),
             "a story from yesterday"

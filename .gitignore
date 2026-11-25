@@ -12,8 +12,14 @@ __pycache__/
 # Local backups of release bundles
 /backups/
 
-# Duplicate source snapshots kept on this machine (75 MB of the same trees,
-# DLLs and espeak data that vendor/ already tracks). Never part of a build.
+# Scratch directory for material that is not part of the source tree
+/un-needed/
+
+# Machine-specific Cargo settings: the target-dir workaround for checkouts whose
+# path contains a space. Never committed; see README.
+/.cargo/config.toml
+
+# Duplicate source snapshots kept on this machine. Never part of a build.
 /version control/
 
 # Build output of the icon helper scripts, and local cargo logs

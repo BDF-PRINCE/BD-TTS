@@ -16,7 +16,11 @@ use super::http::Response;
 use super::http::{HttpClient, MAX_BODY};
 
 /// Exactly the User-Agent Reddit's rules ask for: descriptive, with a version.
-pub const USER_AGENT: &str = concat!("BD-TTS/", env!("CARGO_PKG_VERSION"), " (desktop; personal use)");
+pub const USER_AGENT: &str = concat!(
+    "BD-TTS/",
+    env!("CARGO_PKG_VERSION"),
+    " (desktop; personal use)"
+);
 /// Where an installed-app client ID comes from. Shown next to the field and
 /// under a refusal, so the fix is one click away instead of buried in docs.
 pub const APPS_URL: &str = "https://www.reddit.com/prefs/apps";
@@ -302,10 +306,7 @@ pub fn normalize_subreddit(input: &str) -> Result<String, String> {
     if name.is_empty() {
         return Err("Type a subreddit, for example r/audiobooks.".to_string());
     }
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         return Err(format!("`{name}` is not a subreddit name."));
     }
     Ok(name.to_ascii_lowercase())
@@ -330,7 +331,10 @@ pub struct Post {
 impl Post {
     pub fn page_url(&self) -> String {
         if self.permalink.starts_with("/r/") {
-            format!("https://www.reddit.com{}", self.permalink.trim_end_matches('/'))
+            format!(
+                "https://www.reddit.com{}",
+                self.permalink.trim_end_matches('/')
+            )
         } else {
             format!(
                 "https://www.reddit.com/r/{}/comments/{}",
@@ -456,7 +460,8 @@ fn children(root: &Json) -> Result<&[Json], String> {
 }
 
 fn parse_root(body: &[u8]) -> Result<Json, String> {
-    let text = std::str::from_utf8(body).map_err(|_| "Reddit's answer was not UTF-8.".to_string())?;
+    let text =
+        std::str::from_utf8(body).map_err(|_| "Reddit's answer was not UTF-8.".to_string())?;
     Json::parse(text).map_err(|e| format!("Reddit's answer could not be read: {e}"))
 }
 
@@ -698,8 +703,7 @@ fn status_message(status: u16) -> String {
 }
 
 fn base64(input: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(input.len().div_ceil(3) * 4);
     for chunk in input.chunks(3) {
         let b = [
@@ -793,7 +797,11 @@ impl Reddit {
         let key = format!(
             "{canonical}|{}|{}",
             sort.slug(),
-            if all { "all".to_string() } else { limit.to_string() }
+            if all {
+                "all".to_string()
+            } else {
+                limit.to_string()
+            }
         );
         if let Some(cached) = cache_get(&key) {
             return Ok(cached);
@@ -893,8 +901,9 @@ impl Reddit {
                     return Err(e);
                 }
                 let oauth = format!("https://oauth.reddit.com{path}");
-                self.fetch_oauth(&oauth)
-                    .map_err(|inner| format!("{e} Fetching with the client ID also failed: {inner}"))
+                self.fetch_oauth(&oauth).map_err(|inner| {
+                    format!("{e} Fetching with the client ID also failed: {inner}")
+                })
             }
         }
     }
@@ -929,7 +938,10 @@ impl Reddit {
                 }
             }
         }
-        let auth = format!("Basic {}", base64(format!("{}:", self.client_id).as_bytes()));
+        let auth = format!(
+            "Basic {}",
+            base64(format!("{}:", self.client_id).as_bytes())
+        );
         let form = [
             (
                 "grant_type",
@@ -947,8 +959,8 @@ impl Reddit {
             return Err(status_message(response.status));
         }
         let text = String::from_utf8_lossy(&response.body);
-        let root = Json::parse(&text)
-            .map_err(|e| format!("The Reddit token could not be read: {e}"))?;
+        let root =
+            Json::parse(&text).map_err(|e| format!("The Reddit token could not be read: {e}"))?;
         let object = root.as_object()?;
         let token = field(object, "access_token")?.as_str()?.to_string();
         let expires = object
@@ -975,7 +987,10 @@ impl Reddit {
                 let now = Instant::now();
                 let wait = state
                     .last
-                    .map(|last| self.min_interval.saturating_sub(now.saturating_duration_since(last)))
+                    .map(|last| {
+                        self.min_interval
+                            .saturating_sub(now.saturating_duration_since(last))
+                    })
                     .unwrap_or_default();
                 state.last = Some(now + wait);
                 wait
@@ -1085,7 +1100,8 @@ fn cache_put(key: String, thread: Thread) {
         return;
     };
     let now = Instant::now();
-    entries.retain(|(known, at, _)| known != &key && now.saturating_duration_since(*at) < CACHE_TTL);
+    entries
+        .retain(|(known, at, _)| known != &key && now.saturating_duration_since(*at) < CACHE_TTL);
     entries.insert(0, (key, now, thread));
     entries.truncate(CACHE_MAX);
 }
@@ -1150,7 +1166,10 @@ mod tests {
         }
 
         fn urls(&self) -> Vec<String> {
-            self.requests.lock().map(|list| list.clone()).unwrap_or_default()
+            self.requests
+                .lock()
+                .map(|list| list.clone())
+                .unwrap_or_default()
         }
 
         fn next(&self, url: &str) -> Result<Response, String> {
@@ -1239,7 +1258,8 @@ mod tests {
 
     #[test]
     fn every_host_variant_normalises_to_one_post_url() {
-        let expected = Normalized::Post("https://www.reddit.com/r/books/comments/abc123".to_string());
+        let expected =
+            Normalized::Post("https://www.reddit.com/r/books/comments/abc123".to_string());
         for input in [
             "https://www.reddit.com/r/books/comments/abc123/a_slug/",
             "https://old.reddit.com/r/books/comments/abc123/",
@@ -1293,8 +1313,17 @@ mod tests {
 
     #[test]
     fn subreddit_input_accepts_every_shape() {
-        for input in ["books", "r/books", "/r/books", "https://www.reddit.com/r/books/"] {
-            assert_eq!(normalize_subreddit(input).as_deref(), Ok("books"), "{input}");
+        for input in [
+            "books",
+            "r/books",
+            "/r/books",
+            "https://www.reddit.com/r/books/",
+        ] {
+            assert_eq!(
+                normalize_subreddit(input).as_deref(),
+                Ok("books"),
+                "{input}"
+            );
         }
         assert!(normalize_subreddit("not a name").is_err());
         assert!(normalize_subreddit("   ").is_err());
@@ -1314,7 +1343,10 @@ mod tests {
         assert_eq!(posts[0].score, 42);
         assert_eq!(posts[0].comments, 7);
         assert_eq!(posts[0].flair, "Discussion");
-        assert_eq!(posts[0].page_url(), "https://www.reddit.com/r/books/comments/a/a_slug");
+        assert_eq!(
+            posts[0].page_url(),
+            "https://www.reddit.com/r/books/comments/a/a_slug"
+        );
 
         assert_eq!(visible(posts.clone(), false).len(), 2);
         let shown = visible(posts, true);
@@ -1374,7 +1406,11 @@ mod tests {
             )),
         ]);
         let thread = reddit(client)
-            .thread("https://www.reddit.com/r/books/s/AbCdEf", CommentSort::Top, 25)
+            .thread(
+                "https://www.reddit.com/r/books/s/AbCdEf",
+                CommentSort::Top,
+                25,
+            )
             .expect("share link resolves");
         assert_eq!(thread.post.title, "Resolved");
     }
@@ -1382,7 +1418,9 @@ mod tests {
     #[test]
     fn a_403_is_reported_with_its_status_and_the_clipboard_way_out() {
         let client = FakeClient::new(vec![status(403)]);
-        let error = reddit(client).listing("books", Sort::Hot, Range::Day).expect_err("blocked");
+        let error = reddit(client)
+            .listing("books", Sort::Hot, Range::Day)
+            .expect_err("blocked");
         assert!(error.contains("403"), "{error}");
         assert!(error.contains("Clipboard"), "{error}");
     }
@@ -1390,7 +1428,9 @@ mod tests {
     #[test]
     fn a_429_is_retried_with_backoff_then_reported() {
         let client = FakeClient::new(vec![status(429), status(429), status(429)]);
-        let error = reddit(client).listing("books", Sort::Hot, Range::Day).expect_err("rate limited");
+        let error = reddit(client)
+            .listing("books", Sort::Hot, Range::Day)
+            .expect_err("rate limited");
         assert!(error.contains("429"), "{error}");
     }
 
@@ -1400,7 +1440,9 @@ mod tests {
             status(429),
             ok(&listing_json(&post_json("a", "After backoff", ""))),
         ]);
-        let posts = reddit(client).listing("books", Sort::Hot, Range::Day).expect("works");
+        let posts = reddit(client)
+            .listing("books", Sort::Hot, Range::Day)
+            .expect("works");
         assert_eq!(posts[0].title, "After backoff");
     }
 
@@ -1408,7 +1450,9 @@ mod tests {
     fn a_body_over_the_cap_is_refused() {
         let big = "x".repeat(MAX_BODY + 1);
         let client = FakeClient::new(vec![ok(&big)]);
-        let error = reddit(client).listing("books", Sort::Hot, Range::Day).expect_err("too big");
+        let error = reddit(client)
+            .listing("books", Sort::Hot, Range::Day)
+            .expect_err("too big");
         assert!(error.contains("larger than 5 MB"), "{error}");
     }
 
@@ -1459,7 +1503,10 @@ mod tests {
                 headers: &[(&str, &str)],
                 form: &[(&str, &str)],
             ) -> Result<Response, String> {
-                assert!(url.contains("oauth.reddit.com/api/v1/access_token"), "{url}");
+                assert!(
+                    url.contains("oauth.reddit.com/api/v1/access_token"),
+                    "{url}"
+                );
                 let auth = headers
                     .iter()
                     .find(|(name, _)| *name == "Authorization")
@@ -1476,7 +1523,9 @@ mod tests {
             Duration::ZERO,
             Duration::ZERO,
         );
-        let posts = reddit.listing("books", Sort::Hot, Range::Day).expect("oauth works");
+        let posts = reddit
+            .listing("books", Sort::Hot, Range::Day)
+            .expect("oauth works");
         assert_eq!(posts[0].title, "OAuth works");
     }
 
@@ -1585,7 +1634,15 @@ mod tests {
     fn all_comments_expand_the_more_placeholders() {
         let more_body = format!(
             r#"{{"json":{{"errors":[],"data":{{"things":[{}]}}}}}}"#,
-            comment_json("m1", "t3_abc123", "later", "An expanded comment.", 3, 30, "\"\"")
+            comment_json(
+                "m1",
+                "t3_abc123",
+                "later",
+                "An expanded comment.",
+                3,
+                30,
+                "\"\""
+            )
         );
         let client = Arc::new(FakeClient::new(vec![
             ok(&thread_json(&more_json("\"m1\""))),
@@ -1622,16 +1679,17 @@ mod tests {
         let first = reddit.thread(url, CommentSort::Top, 10).expect("first");
         let second = reddit.thread(url, CommentSort::Top, 10).expect("cached");
         assert_eq!(first, second);
-        assert_eq!(client.urls().len(), 1, "the second call must not hit the network");
+        assert_eq!(
+            client.urls().len(),
+            1,
+            "the second call must not hit the network"
+        );
     }
 
     #[test]
     #[ignore = "needs network access to reddit.com"]
     fn a_real_listing_and_thread_arrive_with_comments() {
-        let reddit = Reddit::new(
-            Box::new(crate::net::http::UreqClient::new()),
-            "",
-        );
+        let reddit = Reddit::new(Box::new(crate::net::http::UreqClient::new()), "");
         let posts = reddit
             .listing("rust", Sort::Hot, Range::Day)
             .expect("a public listing is reachable");

@@ -272,11 +272,36 @@ mod tests {
 
     #[test]
     fn the_duration_label_stays_readable() {
-        assert_eq!(StoryStats { seconds: 0.0, ..StoryStats::default() }.duration_label(), "0 s");
-        assert_eq!(StoryStats { seconds: 45.0, ..StoryStats::default() }.duration_label(), "45 s");
-        assert_eq!(StoryStats { seconds: 120.0, ..StoryStats::default() }.duration_label(), "2 min");
         assert_eq!(
-            StoryStats { seconds: 260.0, ..StoryStats::default() }.duration_label(),
+            StoryStats {
+                seconds: 0.0,
+                ..StoryStats::default()
+            }
+            .duration_label(),
+            "0 s"
+        );
+        assert_eq!(
+            StoryStats {
+                seconds: 45.0,
+                ..StoryStats::default()
+            }
+            .duration_label(),
+            "45 s"
+        );
+        assert_eq!(
+            StoryStats {
+                seconds: 120.0,
+                ..StoryStats::default()
+            }
+            .duration_label(),
+            "2 min"
+        );
+        assert_eq!(
+            StoryStats {
+                seconds: 260.0,
+                ..StoryStats::default()
+            }
+            .duration_label(),
             "4 min 20 s"
         );
     }

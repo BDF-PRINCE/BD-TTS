@@ -6,8 +6,7 @@
 //! when it cannot be found the build still succeeds and simply keeps the default
 //! icon, so a plain `cargo build` never breaks.
 //!
-//! We use the `winresource` crate to compile the .rc file, which handles the
-//! manifest resource (RT_MANIFEST) for DPI awareness automatically.
+//! The .rc script is generated here and compiled by the Windows SDK's `rc.exe`.
 
 use std::env;
 use std::path::Path;
@@ -29,9 +28,9 @@ fn main() {
 
     // Write the .rc file
     let rc_content = generate_rc_content();
-    let rc_path = Path::new(&env::var("OUT_DIR").unwrap_or_else(|_| ".".to_string()))
-        .join("bd-tts.rc");
-    
+    let rc_path =
+        Path::new(&env::var("OUT_DIR").unwrap_or_else(|_| ".".to_string())).join("bd-tts.rc");
+
     if let Err(e) = std::fs::write(&rc_path, &rc_content) {
         println!("cargo:warning=could not write resource script: {e}");
         return;
@@ -41,7 +40,9 @@ fn main() {
     // A missing or unhappy rc.exe is reported once and never fails the build:
     // the app just keeps the default icon.
     if let Err(e) = compile_with_rc_exe(&rc_path) {
-        println!("cargo:warning=rc.exe compilation failed ({e}); building without custom resources");
+        println!(
+            "cargo:warning=rc.exe compilation failed ({e}); building without custom resources"
+        );
     }
 }
 
@@ -52,7 +53,7 @@ fn generate_rc_content() -> String {
         .display()
         .to_string()
         .replace('\\', "/");
-    
+
     format!(
         r#"
 1 ICON "{icon_path}"
@@ -73,7 +74,7 @@ BEGIN
                     VALUE "FileDescription", "BD-TTS: ultra-minimal offline Kokoro text-to-speech"
                     VALUE "FileVersion", "{version}"
                     VALUE "ProductVersion", "{version}"
-                    VALUE "LegalCopyright", "Copyright (c) 2024"
+                    VALUE "LegalCopyright", "Copyright (c) 2026 BDF-PRINCE"
                 END
             END
         END
@@ -101,12 +102,11 @@ fn parse_version(ver: &str) -> (u32, u32, u32) {
 }
 
 fn compile_with_rc_exe(rc_path: &Path) -> Result<(), String> {
-    let rc_exe = find_rc_exe()
-        .ok_or_else(|| "rc.exe not found".to_string())?;
-    
+    let rc_exe = find_rc_exe().ok_or_else(|| "rc.exe not found".to_string())?;
+
     let out_dir = env::var("OUT_DIR").map_err(|e| e.to_string())?;
     let res_path = Path::new(&out_dir).join("bd-tts.res");
-    
+
     // Compile with rc.exe
     let status = Command::new(&rc_exe)
         .arg("/nologo")
@@ -115,7 +115,7 @@ fn compile_with_rc_exe(rc_path: &Path) -> Result<(), String> {
         .arg(rc_path)
         .status()
         .map_err(|e| format!("could not run rc.exe: {e}"))?;
-    
+
     if status.success() {
         println!("cargo:rustc-link-arg={}", res_path.display());
         Ok(())
@@ -138,7 +138,9 @@ fn find_rc_exe() -> Option<std::path::PathBuf> {
             roots.push(std::path::PathBuf::from(dir).join("Windows Kits/10/bin"));
         }
     }
-    roots.push(std::path::PathBuf::from("C:/Program Files (x86)/Windows Kits/10/bin"));
+    roots.push(std::path::PathBuf::from(
+        "C:/Program Files (x86)/Windows Kits/10/bin",
+    ));
 
     let mut found: Vec<(Vec<u32>, std::path::PathBuf)> = Vec::new();
     for root in roots {

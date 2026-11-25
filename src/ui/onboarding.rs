@@ -78,7 +78,9 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         });
     if let Some(window) = window {
         app.probe_note(|probe| {
-            probe.overlay_rects.push(("reddit intro", window.response.rect));
+            probe
+                .overlay_rects
+                .push(("reddit intro", window.response.rect));
         });
     }
 

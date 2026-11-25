@@ -253,12 +253,8 @@ impl Config {
         }
         self.network.reddit_client_id = self.network.reddit_client_id.trim().to_string();
         if self.network.reddit_client_id.chars().count() > 64 {
-            self.network.reddit_client_id = self
-                .network
-                .reddit_client_id
-                .chars()
-                .take(64)
-                .collect();
+            self.network.reddit_client_id =
+                self.network.reddit_client_id.chars().take(64).collect();
         }
         self.network.youtube_client_id = self.network.youtube_client_id.trim().to_string();
         self.network.youtube_client_secret = self.network.youtube_client_secret.trim().to_string();
@@ -270,7 +266,9 @@ impl Config {
             1.0
         };
         self.last.pitch = if self.last.pitch.is_finite() {
-            self.last.pitch.clamp(crate::preset::PITCH_MIN, crate::preset::PITCH_MAX)
+            self.last
+                .pitch
+                .clamp(crate::preset::PITCH_MIN, crate::preset::PITCH_MAX)
         } else {
             0.0
         };
@@ -287,8 +285,7 @@ impl Config {
         if self.folders.models_dir.as_os_str().is_empty() {
             self.folders.models_dir = paths::default_models_dir();
         }
-        if self.folders.export_dir.as_os_str().is_empty()
-            || !self.folders.export_dir.is_absolute()
+        if self.folders.export_dir.as_os_str().is_empty() || !self.folders.export_dir.is_absolute()
         {
             self.folders.export_dir = paths::default_export_dir();
         }
@@ -493,9 +490,15 @@ mod tests {
     #[test]
     fn the_client_id_note_only_shows_while_the_import_has_no_id() {
         let mut cfg = Config::default();
-        assert!(cfg.network.wants_reddit_intro(), "a fresh install asks once");
+        assert!(
+            cfg.network.wants_reddit_intro(),
+            "a fresh install asks once"
+        );
         cfg.network.reddit_intro_dismissed = true;
-        assert!(!cfg.network.wants_reddit_intro(), "dismissed stays dismissed");
+        assert!(
+            !cfg.network.wants_reddit_intro(),
+            "dismissed stays dismissed"
+        );
         cfg.network.reddit_intro_dismissed = false;
         cfg.network.reddit_client_id = "abc123".into();
         assert!(!cfg.network.wants_reddit_intro(), "nothing left to ask");

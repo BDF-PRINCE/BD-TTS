@@ -40,12 +40,11 @@ use crate::engine::progress::{JobProgress, ProgressUpdate};
 use crate::engine::session::Kokoro;
 use crate::models::{self, ModelInfo};
 use crate::paths;
-use crate::sys::{CpuMeter, memory_mb};
+use crate::sys::{memory_mb, CpuMeter};
 
 fn emit(output: &Sender<String>, value: Value) {
     let line = serde_json::to_string(&value).unwrap_or_else(|_| {
-        "{\"event\":\"failed\",\"message\":\"the bridge could not serialise an event\"}"
-            .to_string()
+        "{\"event\":\"failed\",\"message\":\"the bridge could not serialise an event\"}".to_string()
     });
     let _ = output.send(line);
 }
@@ -168,12 +167,14 @@ fn number(value: Option<&Value>, fallback: f64) -> f64 {
 }
 
 fn integer(value: Option<&Value>, fallback: u64) -> u64 {
-    value
-        .and_then(Value::as_u64)
-        .unwrap_or(fallback)
+    value.and_then(Value::as_u64).unwrap_or(fallback)
 }
 
-fn parse_job(value: &Value, config: &Config, models_dir: &std::path::Path) -> Result<JobSpec, String> {
+fn parse_job(
+    value: &Value,
+    config: &Config,
+    models_dir: &std::path::Path,
+) -> Result<JobSpec, String> {
     let job_id = value
         .get("job_id")
         .and_then(Value::as_str)
@@ -194,7 +195,10 @@ fn parse_job(value: &Value, config: &Config, models_dir: &std::path::Path) -> Re
     }
     let available = models::scan(models_dir);
     if available.is_empty() {
-        return Err("No Kokoro model was found. Put an .onnx and voices .bin in the models folder.".to_string());
+        return Err(
+            "No Kokoro model was found. Put an .onnx and voices .bin in the models folder."
+                .to_string(),
+        );
     }
     let wanted = request
         .get("model_id")
@@ -229,7 +233,10 @@ fn parse_job(value: &Value, config: &Config, models_dir: &std::path::Path) -> Re
             .unwrap_or("wav"),
     )
     .ok_or_else(|| "That output format is not supported.".to_string())?;
-    let sample_rate = integer(request.get("sample_rate"), u64::from(config.audio.sample_rate)) as u32;
+    let sample_rate = integer(
+        request.get("sample_rate"),
+        u64::from(config.audio.sample_rate),
+    ) as u32;
     let sample_rate = if [24_000, 44_100, 48_000].contains(&sample_rate) {
         sample_rate
     } else {
@@ -436,7 +443,10 @@ fn worker_loop(
     let mut session: Option<Kokoro> = None;
     let mut loaded_model: Option<String> = None;
     while let Ok(command) = receiver.recv() {
-        let name = command.get("cmd").and_then(Value::as_str).unwrap_or_default();
+        let name = command
+            .get("cmd")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         match name {
             "cancel" => {
                 cancel.store(true, Ordering::SeqCst);

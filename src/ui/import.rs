@@ -455,10 +455,7 @@ impl ImportPanel {
                                     // that issues one right under the reason.
                                     if text.to_ascii_lowercase().contains("client id") {
                                         ui.add_space(theme::SPACE_1);
-                                        ui.hyperlink_to(
-                                            "Create a Reddit app ID",
-                                            reddit::APPS_URL,
-                                        );
+                                        ui.hyperlink_to("Create a Reddit app ID", reddit::APPS_URL);
                                     }
                                 }
                             }
@@ -468,7 +465,9 @@ impl ImportPanel {
 
         if let Some(window) = window {
             app.probe_note(|probe| {
-                probe.overlay_rects.push(("reddit import", window.response.rect));
+                probe
+                    .overlay_rects
+                    .push(("reddit import", window.response.rect));
             });
         }
         self.open = open;

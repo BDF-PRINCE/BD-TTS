@@ -91,11 +91,9 @@ impl SynthesisCache {
         let path = self.path_for(key);
         let previous = fs::metadata(&path).map(|meta| meta.len()).unwrap_or(0);
         let bytes = encode(key, samples);
-        let temp = self.dir.join(format!(
-            ".{}-{}.tmp",
-            hash_key(key),
-            paths::serial()
-        ));
+        let temp = self
+            .dir
+            .join(format!(".{}-{}.tmp", hash_key(key), paths::serial()));
         let Ok(mut file) = fs::File::create(&temp) else {
             return;
         };
@@ -294,7 +292,9 @@ mod tests {
     }
 
     fn samples(seed: f32) -> Vec<f32> {
-        (0..2_000).map(|index| seed + index as f32 * 0.001).collect()
+        (0..2_000)
+            .map(|index| seed + index as f32 * 0.001)
+            .collect()
     }
 
     #[test]
@@ -327,8 +327,12 @@ mod tests {
         let dir = temp_dir("key");
         let mut cache = SynthesisCache::with_limit(dir.clone(), MAX_BYTES);
         cache.put(&token_key("m", "af_heart", 1.0, &[1, 2]), &samples(0.1));
-        assert!(cache.get(&token_key("m", "af_heart", 1.1, &[1, 2])).is_none());
-        assert!(cache.get(&token_key("m", "am_michael", 1.0, &[1, 2])).is_none());
+        assert!(cache
+            .get(&token_key("m", "af_heart", 1.1, &[1, 2]))
+            .is_none());
+        assert!(cache
+            .get(&token_key("m", "am_michael", 1.0, &[1, 2]))
+            .is_none());
         let _ = fs::remove_dir_all(dir);
     }
 

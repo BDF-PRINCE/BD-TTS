@@ -8,7 +8,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use eframe::egui::{
-    self, Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, RawInput, Rect, TouchPhase, Vec2,
+    self, Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, RawInput, Rect, TouchPhase,
+    Vec2,
 };
 
 use crate::app::{App, LayoutProbe, Tab};
@@ -301,9 +302,7 @@ fn the_editor_keeps_its_margins_and_its_bar_never_covers_text() {
             }
 
             // The right column's cards stay inside the space its bar leaves.
-            if let (Some(inner), Some(cards)) =
-                (probe.right_inner, region(&probe, "voice card"))
-            {
+            if let (Some(inner), Some(cards)) = (probe.right_inner, region(&probe, "voice card")) {
                 assert!(
                     cards.right() <= inner.right() + 0.5,
                     "{label}: the voice card at {:?} runs under the bar to {:.1} pt",
@@ -326,8 +325,12 @@ fn settings_scroll_ends_at_the_last_card() {
             let probe = settled(&ctx, &mut app, Vec2::new(width, height), zoom);
             let label = format!("settings {width:.0}x{height:.0} @ {zoom:.2}");
             let content = probe.content_height.expect("settings measured its content");
-            let viewport = probe.viewport_height.expect("settings measured its viewport");
-            let inner = probe.settings_inner.expect("settings measured its inner rect");
+            let viewport = probe
+                .viewport_height
+                .expect("settings measured its viewport");
+            let inner = probe
+                .settings_inner
+                .expect("settings measured its inner rect");
             println!(
                 "{label}: content {content:.1} pt · viewport {viewport:.1} pt · bar room to {:.1} pt",
                 inner.right()
@@ -371,9 +374,13 @@ fn settings_scroll_ends_at_the_last_card() {
             // Scroll as far as the wheel goes and compare with the exact maximum:
             // content plus the one 24 px bottom padding, never a viewport filler.
             let center = probe.screen.center();
-            frame(&ctx, &mut app, Vec2::new(width, height), zoom, vec![
-                Event::PointerMoved(center),
-            ]);
+            frame(
+                &ctx,
+                &mut app,
+                Vec2::new(width, height),
+                zoom,
+                vec![Event::PointerMoved(center)],
+            );
             let mut offset = probe.scroll_offset.unwrap_or(0.0);
             // The content height is read from the frame the offset comes from:
             // the scroll bar narrows the column on the first scrolled frame, so
@@ -546,7 +553,10 @@ fn seeded_captions_app() -> App {
     let path = std::path::PathBuf::from("C:/tmp/seed-manifest.json");
     let mut app = App::headless();
     app.tab = Tab::Captions;
-    app.caption_tab.entries = vec![Entry { manifest, path: path.clone() }];
+    app.caption_tab.entries = vec![Entry {
+        manifest,
+        path: path.clone(),
+    }];
     app.caption_tab.selected = Some(path);
     app.captions_stale = false;
     app
@@ -559,7 +569,9 @@ fn captions_shows_every_part_inside_its_scroll_content() {
         let mut app = seeded_captions_app();
         let (probe, rows, _) = measured(&ctx, &mut app, Vec2::new(width, height));
         let label = format!("captions {width:.0}x{height:.0}");
-        let inner = probe.settings_inner.expect("captions measured its inner rect");
+        let inner = probe
+            .settings_inner
+            .expect("captions measured its inner rect");
         let content_height = probe.content_height.expect("captions measured its content");
         for name in [
             "captions source",
@@ -569,7 +581,8 @@ fn captions_shows_every_part_inside_its_scroll_content() {
             "captions destination",
             "captions export",
         ] {
-            let rect = region(&probe, name).unwrap_or_else(|| panic!("{label}: `{name}` was not drawn"));
+            let rect =
+                region(&probe, name).unwrap_or_else(|| panic!("{label}: `{name}` was not drawn"));
             assert!(
                 rect.top() >= inner.top() - 0.5
                     && rect.bottom() - inner.top() <= content_height + 0.5,
@@ -626,7 +639,10 @@ fn production_and_benchmark_share_the_scroll_contract() {
                 let viewport = probe
                     .viewport_height
                     .unwrap_or_else(|| panic!("{label}: no viewport height measured"));
-                assert!(!probe.regions.is_empty(), "{label}: the page drew no regions");
+                assert!(
+                    !probe.regions.is_empty(),
+                    "{label}: the page drew no regions"
+                );
                 for region in &probe.regions {
                     assert!(
                         region.rect.left() >= inner.left() - 1.0
@@ -646,9 +662,13 @@ fn production_and_benchmark_share_the_scroll_contract() {
                 }
 
                 let center = probe.screen.center();
-                frame(&ctx, &mut app, Vec2::new(width, height), zoom, vec![
-                    Event::PointerMoved(center),
-                ]);
+                frame(
+                    &ctx,
+                    &mut app,
+                    Vec2::new(width, height),
+                    zoom,
+                    vec![Event::PointerMoved(center)],
+                );
                 let mut late = probe;
                 for _ in 0..8 {
                     late = frame(
@@ -662,7 +682,7 @@ fn production_and_benchmark_share_the_scroll_contract() {
                 let offset = late.scroll_offset.unwrap_or(0.0);
                 let wanted = (late.content_height.unwrap_or(content)
                     - late.viewport_height.unwrap_or(viewport))
-                    .max(0.0);
+                .max(0.0);
                 assert!(
                     (offset - wanted).abs() <= 2.0,
                     "{label}: scrolling stopped at {offset:.1} pt, expected {wanted:.1} pt"
@@ -715,8 +735,13 @@ fn home_editor_fills_the_page() {
         app.tab = Tab::Home;
         let probe = settled(&ctx, &mut app, Vec2::new(width, height), 1.0);
         let label = format!("home {width:.0}x{height:.0}");
-        assert!(!probe.stacked, "{label}: the page stacked, so there is no side column to measure");
-        let inner = probe.editor_inner.expect("the editor measured its inner rect");
+        assert!(
+            !probe.stacked,
+            "{label}: the page stacked, so there is no side column to measure"
+        );
+        let inner = probe
+            .editor_inner
+            .expect("the editor measured its inner rect");
         let room = probe.screen.height() - 160.0;
         println!(
             "{label}: editor {:.1} pt tall · viewport minus 160 pt is {room:.1} pt",
@@ -739,9 +764,17 @@ fn captions_scroll_ends_at_the_export_button() {
     app.tab = Tab::Captions;
     let probe = settled(&ctx, &mut app, size, zoom);
     let content = probe.content_height.expect("captions measured its content");
-    let viewport = probe.viewport_height.expect("captions measured its viewport");
+    let viewport = probe
+        .viewport_height
+        .expect("captions measured its viewport");
     let center = probe.screen.center();
-    frame(&ctx, &mut app, size, zoom, vec![Event::PointerMoved(center)]);
+    frame(
+        &ctx,
+        &mut app,
+        size,
+        zoom,
+        vec![Event::PointerMoved(center)],
+    );
     let mut offset = probe.scroll_offset.unwrap_or(0.0);
     for _ in 0..8 {
         offset = frame(&ctx, &mut app, size, zoom, with_wheel(center, -4000.0))
@@ -782,7 +815,9 @@ fn settings_overflow_scrolls_at_900x600() {
 
     let probe = settled(&ctx, &mut app, size, zoom);
     let content = probe.content_height.expect("settings measured its content");
-    let viewport = probe.viewport_height.expect("settings measured its viewport");
+    let viewport = probe
+        .viewport_height
+        .expect("settings measured its viewport");
     assert!(
         content > viewport,
         "the settings page is {content:.1} pt tall but the viewport is {viewport:.1} pt"
@@ -790,21 +825,27 @@ fn settings_overflow_scrolls_at_900x600() {
 
     let center = probe.screen.center();
     // Hover first, then the wheel: egui only scrolls the area under the pointer.
-    frame(&ctx, &mut app, size, zoom, vec![Event::PointerMoved(center)]);
-    let before = frame(&ctx, &mut app, size, zoom, vec![Event::PointerMoved(center)])
-        .scroll_offset
-        .unwrap_or(0.0);
+    frame(
+        &ctx,
+        &mut app,
+        size,
+        zoom,
+        vec![Event::PointerMoved(center)],
+    );
+    let before = frame(
+        &ctx,
+        &mut app,
+        size,
+        zoom,
+        vec![Event::PointerMoved(center)],
+    )
+    .scroll_offset
+    .unwrap_or(0.0);
     let mut after = before;
     for _ in 0..2 {
-        after = frame(
-            &ctx,
-            &mut app,
-            size,
-            zoom,
-            with_wheel(center, -240.0),
-        )
-        .scroll_offset
-        .unwrap_or(0.0);
+        after = frame(&ctx, &mut app, size, zoom, with_wheel(center, -240.0))
+            .scroll_offset
+            .unwrap_or(0.0);
     }
     println!("settings 900x600: wheel moved the page from {before:.1} pt to {after:.1} pt");
     assert!(
@@ -869,7 +910,10 @@ fn adding_the_reddit_api_scrolls_settings_down_to_the_network_section() {
     let start = settled(&ctx, &mut app, size, zoom)
         .scroll_offset
         .unwrap_or(0.0);
-    assert!(start.abs() < 0.5, "settings did not open at the top: {start:.1} pt");
+    assert!(
+        start.abs() < 0.5,
+        "settings did not open at the top: {start:.1} pt"
+    );
 
     app.settings_jump_network = true;
     let jumped = settled(&ctx, &mut app, size, zoom)
@@ -949,10 +993,14 @@ fn keyboard_shortcuts_reach_every_page_and_close_the_floating_workflows() {
 
     app.import.open = true;
     app.reddit_intro_open = true;
-    key_frame(&ctx, &mut app, size, zoom, egui::Key::Escape, Modifiers::NONE);
-    assert!(!app.import.open, "Escape left the import window open");
-    assert!(
-        !app.reddit_intro_open,
-        "Escape left the start-up note open"
+    key_frame(
+        &ctx,
+        &mut app,
+        size,
+        zoom,
+        egui::Key::Escape,
+        Modifiers::NONE,
     );
+    assert!(!app.import.open, "Escape left the import window open");
+    assert!(!app.reddit_intro_open, "Escape left the start-up note open");
 }

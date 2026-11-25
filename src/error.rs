@@ -42,7 +42,6 @@ impl AppError {
     pub fn is_cancelled(&self) -> bool {
         matches!(self, AppError::Cancelled)
     }
-
 }
 
 impl From<String> for AppError {
@@ -83,7 +82,11 @@ mod tests {
         let text = err.to_string();
         assert!(text.contains("open model"), "{text}");
         assert!(text.contains("C:/models/kokoro.onnx"), "{text}");
-        assert!(text.to_lowercase().contains("cannot find"), "{text}");
+        // The wording of the OS error differs per platform ("cannot find" on
+        // Windows, "No such file or directory" on Linux), so compare against
+        // the text this platform produced.
+        let os_error = std::io::Error::from_raw_os_error(2).to_string();
+        assert!(text.contains(&os_error), "{text}");
     }
 
     #[test]

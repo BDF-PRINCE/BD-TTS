@@ -11,8 +11,8 @@ use crate::error::{AppError, Result};
 use crate::models::ModelInfo;
 
 use super::export::{self, ExportOutcome, ExportRequest};
-use super::punch::{self, PunchOutcome, PunchRequest};
 use super::progress::JobProgress;
+use super::punch::{self, PunchOutcome, PunchRequest};
 use super::session::Kokoro;
 
 /// What the status card shows.
@@ -21,7 +21,10 @@ pub enum EngineStatus {
     /// No model found at all.
     NoModel,
     Loading,
-    Ready { provider: String, version: String },
+    Ready {
+        provider: String,
+        version: String,
+    },
     Generating,
     Idle,
     Error(String),
@@ -323,7 +326,10 @@ impl Worker {
         }
         let Some(since) = self.idle_since else { return };
         if since.elapsed() >= Duration::from_secs(u64::from(self.idle_minutes) * 60) {
-            tracing::info!("unloading the model after {} idle minutes", self.idle_minutes);
+            tracing::info!(
+                "unloading the model after {} idle minutes",
+                self.idle_minutes
+            );
             self.session = None;
             self.loaded_model = None;
             self.status(EngineStatus::Idle);
@@ -342,8 +348,7 @@ impl Worker {
         }
         let Some(mut session) = self.session.take() else {
             self.emit(Event::PunchFailed(
-                "The model could not be loaded, so the segment was not regenerated."
-                    .to_string(),
+                "The model could not be loaded, so the segment was not regenerated.".to_string(),
             ));
             return;
         };

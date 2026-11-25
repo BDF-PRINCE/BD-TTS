@@ -199,12 +199,12 @@ impl Theme {
 /// Linear blend: `t` of `b` into `a`.
 pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let t = t.clamp(0.0, 1.0);
-    let f = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t).round().clamp(0.0, 255.0) as u8;
-    Color32::from_rgb(
-        f(a.r(), b.r()),
-        f(a.g(), b.g()),
-        f(a.b(), b.b()),
-    )
+    let f = |x: u8, y: u8| {
+        (x as f32 + (y as f32 - x as f32) * t)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    Color32::from_rgb(f(a.r(), b.r()), f(a.g(), b.g()), f(a.b(), b.b()))
 }
 
 /// WCAG relative luminance.
@@ -862,10 +862,7 @@ mod tests {
         assert_eq!(visual.window_fill, light.bg_secondary);
         assert_eq!(visual.hyperlink_color, light.accent);
         assert_eq!(visual.selection.bg_fill, light.accent);
-        assert_eq!(
-            visual.widgets.inactive.fg_stroke.color,
-            light.text_primary
-        );
+        assert_eq!(visual.widgets.inactive.fg_stroke.color, light.text_primary);
         assert!(
             visual.override_text_color.is_none(),
             "a global text override would hide the theme's muted and danger colours"
@@ -887,7 +884,12 @@ mod tests {
     fn page_sidebar_and_card_are_distinct_steps() {
         for id in ThemeId::ALL {
             let t = palette(id);
-            assert_ne!(t.bg_primary, t.bg_sidebar, "{}: page and sidebar", id.label());
+            assert_ne!(
+                t.bg_primary,
+                t.bg_sidebar,
+                "{}: page and sidebar",
+                id.label()
+            );
             assert_ne!(t.card_bg, t.bg_primary, "{}: card and page", id.label());
             assert_ne!(t.card_bg, t.bg_sidebar, "{}: card and sidebar", id.label());
         }

@@ -25,10 +25,7 @@ impl Playback {
     /// Loads `path` if it is not already the loaded file. Playback starts
     /// paused; the caller decides where to seek and when to play.
     pub fn load(&mut self, path: &Path) -> bool {
-        if self
-            .player
-            .as_ref()
-            .is_some_and(|player| !player.empty())
+        if self.player.as_ref().is_some_and(|player| !player.empty())
             && self.loaded.as_deref() == Some(path)
         {
             return true;

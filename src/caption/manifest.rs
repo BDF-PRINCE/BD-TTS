@@ -244,7 +244,11 @@ pub fn update(path: &Path, manifest: &Manifest) -> Result<()> {
     ));
     if let Err(error) = fs::write(&temp, manifest.to_json().as_bytes()) {
         let _ = fs::remove_file(&temp);
-        return Err(AppError::io("write the updated timing manifest", &temp, error));
+        return Err(AppError::io(
+            "write the updated timing manifest",
+            &temp,
+            error,
+        ));
     }
     if let Err(error) = paths::replace_file(&temp, path) {
         let _ = fs::remove_file(&temp);
@@ -296,7 +300,10 @@ impl Manifest {
         let mut out = String::new();
         out.push_str("{\n");
         out.push_str(&format!("  \"version\": {},\n", self.version));
-        out.push_str(&format!("  \"audio\": {},\n", quote(&self.audio.display().to_string())));
+        out.push_str(&format!(
+            "  \"audio\": {},\n",
+            quote(&self.audio.display().to_string())
+        ));
         out.push_str(&format!("  \"sample_rate\": {},\n", self.sample_rate));
         out.push_str(&format!("  \"duration_s\": {:.3},\n", self.duration_s));
         out.push_str(&format!("  \"text_hash\": {},\n", quote(&self.text_hash)));
@@ -337,7 +344,10 @@ impl Manifest {
 fn from_json(text: &str) -> std::result::Result<Manifest, String> {
     let value = Json::parse(text)?;
     let object = value.as_object()?;
-    let version = object.get("version").and_then(|v| v.as_u64().ok()).unwrap_or(0) as u32;
+    let version = object
+        .get("version")
+        .and_then(|v| v.as_u64().ok())
+        .unwrap_or(0) as u32;
     if version != 1 && version != MANIFEST_VERSION {
         return Err(format!("unsupported manifest version {version}"));
     }

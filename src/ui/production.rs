@@ -120,8 +120,10 @@ impl ProductionPage {
             match receiver.try_recv() {
                 Ok(Ok(info)) => {
                     self.youtube_connected = true;
-                    self.youtube_message =
-                        Some(Ok(format!("Connected; the token is valid until {}.", info.expires_at)));
+                    self.youtube_message = Some(Ok(format!(
+                        "Connected; the token is valid until {}.",
+                        info.expires_at
+                    )));
                     self.youtube_auth = None;
                 }
                 Ok(Err(error)) => {
@@ -130,8 +132,9 @@ impl ProductionPage {
                 }
                 Err(mpsc::TryRecvError::Empty) => {}
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.youtube_message =
-                        Some(Err("The YouTube sign-in worker stopped unexpectedly.".into()));
+                    self.youtube_message = Some(Err(
+                        "The YouTube sign-in worker stopped unexpectedly.".into(),
+                    ));
                     self.youtube_auth = None;
                 }
             }
@@ -151,9 +154,8 @@ impl ProductionPage {
                         } else {
                             format!(" Warnings: {}", warnings.join(" "))
                         };
-                        self.youtube_result = Some(Ok(format!(
-                            "Published {video_id} · {url}{suffix}"
-                        )));
+                        self.youtube_result =
+                            Some(Ok(format!("Published {video_id} · {url}{suffix}")));
                         self.youtube_approved = false;
                         self.youtube_events = None;
                         break;
@@ -716,8 +718,12 @@ fn scenes_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         if app.caption_tab.entries.is_empty() {
             app.caption_tab.refresh(true);
         }
-        let manifest = app.caption_tab.current().map(|entry| entry.manifest.clone());
-        app.production.scenes = scene::split(&app.text, &app.production.scene_settings, manifest.as_ref());
+        let manifest = app
+            .caption_tab
+            .current()
+            .map(|entry| entry.manifest.clone());
+        app.production.scenes =
+            scene::split(&app.text, &app.production.scene_settings, manifest.as_ref());
         app.production.scene_note = Some(format!(
             "{} scene cards ready.",
             app.production.scenes.len()
@@ -879,7 +885,8 @@ fn presets_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         }
     }
     if let Some(name) = apply {
-        app.production.preset_message = Some(app.apply_preset(&name).map(|()| format!("Applied {name}.")));
+        app.production.preset_message =
+            Some(app.apply_preset(&name).map(|()| format!("Applied {name}.")));
     }
     if let Some(name) = audition {
         if let Err(error) = app.apply_preset(&name) {
@@ -892,7 +899,10 @@ fn presets_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         }
     }
     if let Some(name) = delete {
-        app.production.preset_message = Some(app.delete_preset(&name).map(|()| format!("Deleted {name}.")));
+        app.production.preset_message = Some(
+            app.delete_preset(&name)
+                .map(|()| format!("Deleted {name}.")),
+        );
     }
     if save {
         let name = app.production.preset_name.trim().to_string();
@@ -906,7 +916,8 @@ fn presets_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
     }
     if preview {
         app.start_preview(
-            "This is the current voice profile. The quick brown fox jumps over the lazy dog.".into(),
+            "This is the current voice profile. The quick brown fox jumps over the lazy dog."
+                .into(),
             "Current voice".into(),
         );
     }
@@ -1149,7 +1160,8 @@ fn youtube_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         match youtube::disconnect() {
             Ok(()) => {
                 page.youtube_connected = false;
-                page.youtube_message = Some(Ok("Disconnected. The encrypted token was removed.".into()));
+                page.youtube_message =
+                    Some(Ok("Disconnected. The encrypted token was removed.".into()));
             }
             Err(error) => page.youtube_message = Some(Err(error)),
         }
@@ -1181,7 +1193,10 @@ fn youtube_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
     if auto_captions {
         match youtube::auto_caption() {
             Ok(Some(path)) => page.youtube_caption = path.display().to_string(),
-            Ok(None) => page.youtube_message = Some(Err("No measured export is available for captions.".into())),
+            Ok(None) => {
+                page.youtube_message =
+                    Some(Err("No measured export is available for captions.".into()))
+            }
             Err(error) => page.youtube_message = Some(Err(error)),
         }
     }

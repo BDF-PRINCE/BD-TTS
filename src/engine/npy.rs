@@ -93,12 +93,12 @@ fn parse_header(bytes: &[u8], path: &Path) -> Result<(Vec<usize>, &'static str, 
         AppError::Message(format!("{}: .npy header has no shape", path.display()))
     })?;
     let shape_rest = &header[shape_start..];
-    let open = shape_rest.find('(').ok_or_else(|| {
-        AppError::Message(format!("{}: malformed .npy shape", path.display()))
-    })?;
-    let close = shape_rest.find(')').ok_or_else(|| {
-        AppError::Message(format!("{}: malformed .npy shape", path.display()))
-    })?;
+    let open = shape_rest
+        .find('(')
+        .ok_or_else(|| AppError::Message(format!("{}: malformed .npy shape", path.display())))?;
+    let close = shape_rest
+        .find(')')
+        .ok_or_else(|| AppError::Message(format!("{}: malformed .npy shape", path.display())))?;
     if close <= open {
         return Err(AppError::Message(format!(
             "{}: malformed .npy shape",
@@ -210,9 +210,8 @@ mod tests {
     use std::io::Write;
 
     fn header(dtype: &str, shape: &str, version: u8) -> Vec<u8> {
-        let mut dict = format!(
-            "{{'descr': '{dtype}', 'fortran_order': False, 'shape': {shape}, }}\n"
-        );
+        let mut dict =
+            format!("{{'descr': '{dtype}', 'fortran_order': False, 'shape': {shape}, }}\n");
         while (dict.len() + 10) % 64 != 0 {
             dict.push(' ');
         }

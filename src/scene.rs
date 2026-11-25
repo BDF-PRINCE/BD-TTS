@@ -213,8 +213,19 @@ fn sentences(text: &str) -> Vec<String> {
                 .to_ascii_lowercase();
             let abbreviation = matches!(
                 last_word.as_str(),
-                "mr." | "mrs." | "ms." | "dr." | "prof." | "sr." | "jr." | "st." | "etc."
-                    | "e.g." | "i.e." | "vs." | "no."
+                "mr."
+                    | "mrs."
+                    | "ms."
+                    | "dr."
+                    | "prof."
+                    | "sr."
+                    | "jr."
+                    | "st."
+                    | "etc."
+                    | "e.g."
+                    | "i.e."
+                    | "vs."
+                    | "no."
             );
             if !abbreviation {
                 out.push(trimmed.to_string());

@@ -59,8 +59,7 @@ pub struct Spool {
 impl Spool {
     pub fn create(tag: &str) -> Result<Self> {
         let dir = paths::spool_dir();
-        fs::create_dir_all(&dir)
-            .map_err(|e| AppError::io("create spool folder", &dir, e))?;
+        fs::create_dir_all(&dir).map_err(|e| AppError::io("create spool folder", &dir, e))?;
         let name = format!(
             "bdtts-{tag}-{}-{}-{}.f32",
             std::process::id(),
@@ -68,8 +67,7 @@ impl Spool {
             paths::timestamp_compact()
         );
         let path = dir.join(name);
-        let file = File::create(&path)
-            .map_err(|e| AppError::io("create spool file", &path, e))?;
+        let file = File::create(&path).map_err(|e| AppError::io("create spool file", &path, e))?;
         Ok(Self {
             path,
             writer: BufWriter::new(file),
@@ -555,7 +553,8 @@ mod tests {
         let mut samples = Vec::with_capacity(frames);
         for i in 0..frames {
             let t = i as f64 / rate as f64;
-            samples.push((amplitude as f64 * (2.0 * std::f64::consts::PI * 1000.0 * t).sin()) as f32);
+            samples
+                .push((amplitude as f64 * (2.0 * std::f64::consts::PI * 1000.0 * t).sin()) as f32);
         }
         write_all_samples(path, &samples).expect("write tone");
         samples
@@ -637,7 +636,10 @@ mod tests {
         write_all_samples(&source, &vec![0.0f32; NATIVE_RATE as usize]).expect("write");
         let out = dir.join("out.f32");
         let processed = normalise(&source, &out, Some(-16.0), NATIVE_RATE).expect("normalise");
-        assert!(processed.final_stats.lufs.is_finite() || processed.final_stats.lufs == f64::NEG_INFINITY);
+        assert!(
+            processed.final_stats.lufs.is_finite()
+                || processed.final_stats.lufs == f64::NEG_INFINITY
+        );
         assert!(!processed.gain_db.is_nan());
         let _ = fs::remove_dir_all(dir);
     }
@@ -687,9 +689,7 @@ mod tests {
             .append_chunk(&mut vec![0.1f32; 24_000])
             .expect("chunk");
         spool.append_silence(600).expect("pause");
-        spool
-            .append_chunk(&mut vec![0.1f32; 6_000])
-            .expect("chunk");
+        spool.append_chunk(&mut vec![0.1f32; 6_000]).expect("chunk");
 
         let offsets = spool.offsets_ms(NATIVE_RATE);
         assert_eq!(
@@ -731,9 +731,7 @@ mod tests {
     #[test]
     fn spool_round_trips_frames_and_pauses() {
         let mut spool = Spool::create("test").expect("spool");
-        spool
-            .append_chunk(&mut vec![0.5f32; 1000])
-            .expect("chunk");
+        spool.append_chunk(&mut vec![0.5f32; 1000]).expect("chunk");
         spool.append_silence(100).expect("silence");
         let frames = spool.frames();
         assert_eq!(frames, 1000 + NATIVE_RATE as u64 / 10);

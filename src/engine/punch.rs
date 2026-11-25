@@ -117,16 +117,14 @@ pub fn run(
 
     let mut spool = Spool::create("punch")?;
     let mut cache = SynthesisCache::open();
-    let cache_model = cache::model_key(
-        &request.model.onnx,
-        &request.voices,
-        &request.model.version,
-    );
+    let cache_model =
+        cache::model_key(&request.model.onnx, &request.voices, &request.model.version);
     let mut spoke_any = false;
     for (chunk_index, chunk) in chunks.iter().enumerate() {
         for (segment_index, segment) in chunk.segments.iter().enumerate() {
             check_cancel(cancel)?;
-            let phonemes = phoneme::with_espeak(|espeak| espeak.phonemize(&segment.text, language))?;
+            let phonemes =
+                phoneme::with_espeak(|espeak| espeak.phonemize(&segment.text, language))?;
             let known = vocab::known_phonemes(&phonemes);
             if !known.trim().is_empty() {
                 for piece in chunker::split_phonemes(&known, vocab::MAX_TOKENS) {
@@ -135,12 +133,8 @@ pub fn run(
                         continue;
                     }
                     let mut samples = {
-                        let key = cache::token_key(
-                            &cache_model,
-                            &request.voice,
-                            request.speed,
-                            &tokens,
-                        );
+                        let key =
+                            cache::token_key(&cache_model, &request.voice, request.speed, &tokens);
                         match cache.get(&key) {
                             Some(samples) => samples,
                             None => {
@@ -180,10 +174,16 @@ pub fn run(
     }
 
     let (pcm, spec) = read_wav(&manifest.audio)?;
-    let old_start = frame_at(manifest.chunks[request.segment_index].start_s, spec.sample_rate);
-    let old_end = frame_at(manifest.chunks[request.segment_index].end_s, spec.sample_rate)
-        .max(old_start + 1)
-        .min(pcm.len());
+    let old_start = frame_at(
+        manifest.chunks[request.segment_index].start_s,
+        spec.sample_rate,
+    );
+    let old_end = frame_at(
+        manifest.chunks[request.segment_index].end_s,
+        spec.sample_rate,
+    )
+    .max(old_start + 1)
+    .min(pcm.len());
     if old_start >= pcm.len() || old_end <= old_start {
         return Err(AppError::msg(
             "The segment timing no longer points inside the master audio.",

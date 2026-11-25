@@ -118,10 +118,7 @@ pub fn build_cues(words: &[CueWord], audio_ms: u64, settings: &CueSettings) -> V
             .unwrap_or(limit)
             .min(limit);
         if cues[position].end_ms.saturating_sub(start) < minimum {
-            cues[position].end_ms = (start + minimum)
-                .min(ceiling)
-                .max(start + 1)
-                .min(limit);
+            cues[position].end_ms = (start + minimum).min(ceiling).max(start + 1).min(limit);
         }
     }
 
@@ -265,8 +262,8 @@ mod tests {
     #[test]
     fn a_long_sentence_wraps_to_two_lines_at_most() {
         let entries: Vec<(u64, u64, &str)> = [
-            "the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog",
-            "while", "everyone", "watches", "and", "says", "nothing", "at", "all",
+            "the", "quick", "brown", "fox", "jumps", "over", "the", "lazy", "dog", "while",
+            "everyone", "watches", "and", "says", "nothing", "at", "all",
         ]
         .iter()
         .enumerate()
@@ -277,7 +274,11 @@ mod tests {
         assert!(cues.len() > 1, "the text needs more than one cue: {cues:?}");
         for cue in &cues {
             let lines: Vec<&str> = cue.text.lines().collect();
-            assert!(lines.len() <= MAX_LINES, "{:?} has too many lines", cue.text);
+            assert!(
+                lines.len() <= MAX_LINES,
+                "{:?} has too many lines",
+                cue.text
+            );
             for line in lines {
                 assert!(
                     line.chars().count() <= MAX_LINE_CHARS || !line.contains(' '),
@@ -312,11 +313,7 @@ mod tests {
 
     #[test]
     fn a_dense_run_stays_ordered_and_never_overlaps() {
-        let input = words(&[
-            (0, 500, "over"),
-            (300, 700, "lapping"),
-            (600, 900, "times"),
-        ]);
+        let input = words(&[(0, 500, "over"), (300, 700, "lapping"), (600, 900, "times")]);
         let cues = build(&input, 2_000);
         for window in cues.windows(2) {
             assert!(window[0].end_ms <= window[1].start_ms, "{window:?}");

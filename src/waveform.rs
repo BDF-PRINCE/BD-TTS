@@ -40,7 +40,11 @@ impl Waveform {
         }
         let position = (time_s / self.duration_s).clamp(0.0, 0.999_999);
         let index = (position * self.buckets.len() as f64) as usize;
-        self.buckets.get(index).copied().unwrap_or_default().amplitude()
+        self.buckets
+            .get(index)
+            .copied()
+            .unwrap_or_default()
+            .amplitude()
     }
 }
 
@@ -147,8 +151,14 @@ mod tests {
             duration_s: 10.0,
             sample_rate: 24_000,
             buckets: vec![
-                Peak { min: -0.1, max: 0.1 },
-                Peak { min: -0.8, max: 0.8 },
+                Peak {
+                    min: -0.1,
+                    max: 0.1,
+                },
+                Peak {
+                    min: -0.8,
+                    max: 0.8,
+                },
             ],
         };
         assert!((waveform.peak_at(-2.0) - 0.1).abs() < 1e-6);

@@ -39,8 +39,7 @@ struct EspeakVoice {
 }
 
 type FnInitialize = unsafe extern "C" fn(i32, i32, *const std::os::raw::c_char, i32) -> i32;
-type FnListVoices =
-    unsafe extern "C" fn(*const EspeakVoice) -> *const *const EspeakVoice;
+type FnListVoices = unsafe extern "C" fn(*const EspeakVoice) -> *const *const EspeakVoice;
 type FnSetVoiceByName = unsafe extern "C" fn(*const std::os::raw::c_char) -> i32;
 type FnTextToPhonemes =
     unsafe extern "C" fn(*mut *const std::os::raw::c_char, i32, i32) -> *const std::os::raw::c_char;
@@ -55,9 +54,9 @@ fn instance() -> &'static Mutex<Option<Espeak>> {
 /// Runs `f` with the process-wide espeak-ng instance, loading it on first use.
 pub fn with_espeak<R>(f: impl FnOnce(&mut Espeak) -> Result<R>) -> Result<R> {
     let cell = instance();
-    let mut guard = cell
-        .lock()
-        .map_err(|_| AppError::Message("espeak-ng state is unusable after a previous failure".into()))?;
+    let mut guard = cell.lock().map_err(|_| {
+        AppError::Message("espeak-ng state is unusable after a previous failure".into())
+    })?;
     if guard.is_none() {
         *guard = Some(Espeak::load()?);
     }
@@ -88,13 +87,15 @@ pub struct Espeak {
 }
 
 impl Espeak {
-    /// Loads `espeak-ng.dll` and its data, searching next to the executable
-    /// first so a packaged build never depends on the working directory.
+    /// Loads the espeak-ng shared library and its data, searching next to the
+    /// executable first so a packaged build never depends on the working
+    /// directory.
     pub fn load() -> Result<Self> {
         let (dll, data) = locate_espeak().ok_or_else(|| {
             AppError::Message(format!(
-                "espeak-ng was not found. Expected espeak-ng.dll and espeak-ng-data next to the \
-                 executable (looked in {}).",
+                "espeak-ng was not found. Expected {} and espeak-ng-data next to the executable \
+                 (looked in {}).",
+                library_names().join(" / "),
                 describe_search_paths()
             ))
         })?;
@@ -111,7 +112,8 @@ impl Espeak {
             ))
         })?;
 
-        let initialize: FnInitialize = unsafe { load_symbol(&library, b"espeak_Initialize\0", dll)? };
+        let initialize: FnInitialize =
+            unsafe { load_symbol(&library, b"espeak_Initialize\0", dll)? };
         let set_voice_by_name: FnSetVoiceByName =
             unsafe { load_symbol(&library, b"espeak_SetVoiceByName\0", dll)? };
         let text_to_phonemes: FnTextToPhonemes =
@@ -220,7 +222,8 @@ impl Espeak {
         let mut guard = 0;
         while !cursor.is_null() {
             // SAFETY: `cursor` points inside `text_c`, which outlives the loop.
-            let out = unsafe { (self.text_to_phonemes)(&mut cursor, TEXT_MODE_UTF8, PHONEMES_MODE) };
+            let out =
+                unsafe { (self.text_to_phonemes)(&mut cursor, TEXT_MODE_UTF8, PHONEMES_MODE) };
             if !out.is_null() {
                 let fragment = c_str(out);
                 if !fragment.is_empty() {
@@ -262,7 +265,9 @@ impl Espeak {
 
 fn c_string(text: &str) -> Result<CString> {
     CString::new(text).map_err(|e| {
-        AppError::Message(format!("text contains a NUL byte and cannot be phonemised: {e}"))
+        AppError::Message(format!(
+            "text contains a NUL byte and cannot be phonemised: {e}"
+        ))
     })
 }
 
@@ -282,7 +287,9 @@ unsafe fn load_symbol<T: Copy>(library: &Library, name: &[u8], dll: &Path) -> Re
     match symbol {
         Ok(symbol) => Ok(*symbol),
         Err(e) => {
-            let name = String::from_utf8_lossy(name).trim_end_matches('\0').to_string();
+            let name = String::from_utf8_lossy(name)
+                .trim_end_matches('\0')
+                .to_string();
             Err(AppError::Message(format!(
                 "{}: missing espeak-ng symbol {name} ({e})",
                 dll.display()
@@ -291,38 +298,89 @@ unsafe fn load_symbol<T: Copy>(library: &Library, name: &[u8], dll: &Path) -> Re
     }
 }
 
-/// Where espeak-ng lives, as `(dll, espeak-ng-data)`.
-pub fn locate_espeak() -> Option<(PathBuf, PathBuf)> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
+/// File names the espeak-ng shared library can have on this platform.
+fn library_names() -> &'static [&'static str] {
+    #[cfg(target_os = "windows")]
+    {
+        &["espeak-ng.dll"]
+    }
+    #[cfg(target_os = "macos")]
+    {
+        &["libespeak-ng.dylib"]
+    }
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        &["libespeak-ng.so", "libespeak-ng.so.1"]
+    }
+}
+
+/// Folders searched for the library, most specific first.
+fn library_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
     if let Ok(dir) = std::env::var("BD_TTS_ESPEAK_DIR") {
-        candidates.push(PathBuf::from(dir));
+        dirs.push(PathBuf::from(dir));
     }
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            candidates.push(dir.to_path_buf());
-            candidates.push(dir.join("espeak"));
+            dirs.push(dir.to_path_buf());
+            dirs.push(dir.join("espeak"));
+            // Development builds run from `target/<profile>/`; the assets stay
+            // in the project tree so `cargo run --release` works without a
+            // copy step.
+            let mut up = dir.parent().map(|p| p.to_path_buf());
+            for _ in 0..4 {
+                let Some(current) = up else { break };
+                dirs.push(current.join("vendor").join("espeak"));
+                dirs.push(current.join("vendor"));
+                up = current.parent().map(|p| p.to_path_buf());
+            }
         }
     }
     if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("vendor").join("espeak"));
+        dirs.push(cwd.join("vendor").join("espeak"));
+        dirs.push(cwd.join("vendor"));
     }
-    // Development builds run from `target/<profile>/`; the assets stay in the
-    // project tree so `cargo run --release` works without a copy step.
-    if let Ok(exe) = std::env::current_exe() {
-        let mut dir = exe.parent().map(|p| p.to_path_buf());
-        for _ in 0..4 {
-            let Some(current) = dir.clone() else { break };
-            candidates.push(current.join("vendor").join("espeak"));
-            dir = current.parent().map(|p| p.to_path_buf());
-        }
+    dirs.push(PathBuf::from("vendor").join("espeak"));
+    dirs.push(PathBuf::from("vendor"));
+    // A system-wide install keeps the library and its voice data in different
+    // folders, so both are checked.
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        dirs.push(PathBuf::from("/usr/lib"));
+        dirs.push(PathBuf::from("/usr/local/lib"));
+        dirs.push(PathBuf::from("/usr/lib64"));
+        dirs.push(PathBuf::from("/usr/lib/x86_64-linux-gnu"));
     }
-    candidates.push(PathBuf::from("vendor").join("espeak"));
+    dirs
+}
 
-    for dir in candidates {
-        let dll = dir.join("espeak-ng.dll");
-        let data = dir.join("espeak-ng-data");
-        if dll.is_file() && data.is_dir() {
-            return Some((dll, data));
+/// Voice data folders checked, in order, for a library living in `lib_dir`.
+fn data_dirs(lib_dir: &Path) -> Vec<PathBuf> {
+    let mut dirs = vec![
+        lib_dir.join("espeak-ng-data"),
+        lib_dir.join("espeak").join("espeak-ng-data"),
+    ];
+    #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+    {
+        dirs.push(PathBuf::from("/usr/share/espeak-ng-data"));
+        dirs.push(PathBuf::from("/usr/local/share/espeak-ng-data"));
+        dirs.push(PathBuf::from("/usr/lib/espeak-ng-data"));
+    }
+    dirs
+}
+
+/// Where espeak-ng lives, as `(library, espeak-ng-data)`.
+pub fn locate_espeak() -> Option<(PathBuf, PathBuf)> {
+    for dir in library_dirs() {
+        for name in library_names() {
+            let library = dir.join(name);
+            if !library.is_file() {
+                continue;
+            }
+            let lib_dir = library.parent().unwrap_or(dir.as_path());
+            if let Some(data) = data_dirs(lib_dir).into_iter().find(|d| d.is_dir()) {
+                return Some((library, data));
+            }
         }
     }
     None
@@ -330,14 +388,8 @@ pub fn locate_espeak() -> Option<(PathBuf, PathBuf)> {
 
 fn describe_search_paths() -> String {
     let mut shown = Vec::new();
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            shown.push(dir.display().to_string());
-            shown.push(dir.join("espeak").display().to_string());
-        }
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        shown.push(cwd.join("vendor/espeak").display().to_string());
+    for dir in library_dirs() {
+        shown.push(dir.display().to_string());
     }
     shown.join(", ")
 }
@@ -553,9 +605,8 @@ fn underscore_run() -> &'static regex::Regex {
 fn underscore_space() -> &'static regex::Regex {
     static RE: OnceLock<regex::Regex> = OnceLock::new();
     RE.get_or_init(|| {
-        regex::Regex::new(r"_ ").unwrap_or_else(|_| {
-            regex::Regex::new(" ").unwrap_or_else(|_| unreachable!())
-        })
+        regex::Regex::new(r"_ ")
+            .unwrap_or_else(|_| regex::Regex::new(" ").unwrap_or_else(|_| unreachable!()))
     })
 }
 
@@ -630,7 +681,6 @@ mod tests {
         assert_eq!(postprocess_line("   "), "");
         assert_eq!(postprocess_line("_ _"), " ");
     }
-
 
     /// The five sentences from the brief. Token ids were produced by
     /// kokoro-onnx's Python tokenizer; ours must match exactly.

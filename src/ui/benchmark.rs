@@ -77,7 +77,11 @@ fn run_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                         ui,
                         theme,
                         "Remaining",
-                        &format!("{} (ETA {})", format_seconds(remaining), crate::paths::clock_after(remaining.round() as u64)),
+                        &format!(
+                            "{} (ETA {})",
+                            format_seconds(remaining),
+                            crate::paths::clock_after(remaining.round() as u64)
+                        ),
                     );
                 }
                 if let Some(average) = progress.average_chunk_seconds() {
@@ -86,12 +90,7 @@ fn run_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                 if let Some(rate) = progress.chars_per_second() {
                     form(ui, theme, "Text throughput", &format!("{rate:.0} chars/s"));
                 }
-                form(
-                    ui,
-                    theme,
-                    "GPU",
-                    "not in use (CPU execution provider)",
-                );
+                form(ui, theme, "GPU", "not in use (CPU execution provider)");
                 return;
             }
             let Some(stats) = app.benchmarks.first() else {
@@ -136,7 +135,10 @@ fn stats_rows(ui: &mut egui::Ui, theme: &Theme, stats: &ExportStats) {
         ui,
         theme,
         "Generation",
-        &format!("{:.1} s · {:.1} s audio", stats.generation_seconds, stats.audio_seconds),
+        &format!(
+            "{:.1} s · {:.1} s audio",
+            stats.generation_seconds, stats.audio_seconds
+        ),
     );
     form(
         ui,
@@ -312,7 +314,12 @@ fn system_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
         |ui| {
             form(ui, theme, "Model", &model);
             form(ui, theme, "Provider", export::provider());
-            form(ui, theme, "CPU threads", &format!("{threads} intra-op · {cores}"));
+            form(
+                ui,
+                theme,
+                "CPU threads",
+                &format!("{threads} intra-op · {cores}"),
+            );
             form(ui, theme, "GPU", "not in use (CPU execution provider)");
         },
     )

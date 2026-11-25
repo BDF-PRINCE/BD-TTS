@@ -10,7 +10,10 @@
 
 use std::time::{Duration, Instant};
 
-use eframe::egui::{self, Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, RawInput, Rect, TouchPhase, Vec2, ViewportId};
+use eframe::egui::{
+    self, Event, Modifiers, MouseWheelSource, MouseWheelUnit, Pos2, RawInput, Rect, TouchPhase,
+    Vec2, ViewportId,
+};
 
 use crate::app::{App, Tab};
 use crate::caption::manifest::{ChunkTiming, Entry, Manifest};
@@ -190,7 +193,14 @@ pub fn measure(
     let mut shortest: Option<f64> = None;
     for index in 0..frames {
         let events = prepare(app, warmup + index);
-        let cost = frame(ctx, app, physical, zoom, (warmup + index) as f64 * 0.05, events);
+        let cost = frame(
+            ctx,
+            app,
+            physical,
+            zoom,
+            (warmup + index) as f64 * 0.05,
+            events,
+        );
         shapes = cost.shapes;
         cycles.push(cost.cycles);
         walls.push(cost.wall);
@@ -441,16 +451,17 @@ pub fn run_all(frames: usize, warmup: usize) -> Vec<FrameStats> {
             |app, index| {
                 if let Some(live) = app.live.as_mut() {
                     let done = (index % 40) as u32 + 1;
-                    live.progress.apply(crate::engine::progress::ProgressUpdate {
-                        stage: Stage::Synthesizing,
-                        done,
-                        total: 40,
-                        chunk_seconds: Some(0.8),
-                        chars_done: done as usize * 50,
-                        chars_total: 2_000,
-                        synthesis_seconds: done as f64 * 0.8,
-                        audio_seconds: done as f64 * 1.7,
-                    });
+                    live.progress
+                        .apply(crate::engine::progress::ProgressUpdate {
+                            stage: Stage::Synthesizing,
+                            done,
+                            total: 40,
+                            chunk_seconds: Some(0.8),
+                            chars_done: done as usize * 50,
+                            chars_total: 2_000,
+                            synthesis_seconds: done as f64 * 0.8,
+                            audio_seconds: done as f64 * 1.7,
+                        });
                 }
                 Vec::new()
             },
@@ -472,7 +483,13 @@ pub fn markdown(rows: &[FrameStats]) -> String {
     for row in rows {
         out.push_str(&format!(
             "| {} | {} | {:.2} | {:.2} | {:.2} | {}/{} |\n",
-            row.name, row.frames, row.median_ms, row.p95_ms, row.max_ms, row.repaint_frames, row.frames
+            row.name,
+            row.frames,
+            row.median_ms,
+            row.p95_ms,
+            row.max_ms,
+            row.repaint_frames,
+            row.frames
         ));
     }
     out
@@ -482,10 +499,7 @@ pub fn markdown(rows: &[FrameStats]) -> String {
 pub fn plain(rows: &[FrameStats]) -> String {
     let unit = rows.first().map(|row| row.unit).unwrap_or(Unit::Cpu);
     let mut out = String::new();
-    out.push_str(&format!(
-        "frame cost per scenario, {} time\n",
-        unit.label()
-    ));
+    out.push_str(&format!("frame cost per scenario, {} time\n", unit.label()));
     out.push_str(&format!(
         "{:<30} {:>7} {:>10} {:>10} {:>10} {:>14} {:>8}\n",
         "scenario", "frames", "median ms", "p95 ms", "max ms", "repaints idle", "shapes"

@@ -28,7 +28,11 @@ pub struct Problem {
 }
 
 impl Problem {
-    pub fn custom(title: impl Into<String>, message: impl Into<String>, hint: impl Into<String>) -> Self {
+    pub fn custom(
+        title: impl Into<String>,
+        message: impl Into<String>,
+        hint: impl Into<String>,
+    ) -> Self {
         Self {
             title: title.into(),
             message: message.into(),
@@ -105,7 +109,6 @@ impl Problem {
             "Type a file name in Destination, then export again.",
         )
     }
-
 }
 
 /// Turns one raw message into friendly copy. The match order matters: the most
@@ -113,8 +116,7 @@ impl Problem {
 fn from_raw(raw: String, area: Area) -> Problem {
     let lower = raw.to_ascii_lowercase();
 
-    if lower.contains("client id") || lower.contains("http 403") || lower.contains("status 403")
-    {
+    if lower.contains("client id") || lower.contains("http 403") || lower.contains("status 403") {
         return Problem::custom(
             "Reddit needs an app ID",
             "Reddit only returns a thread to a registered app.",
@@ -128,8 +130,7 @@ fn from_raw(raw: String, area: Area) -> Problem {
             "Copy the post link from Reddit, paste it above, then fetch.",
         );
     }
-    if lower.contains("rate limit") || lower.contains("http 429") || lower.contains("status 429")
-    {
+    if lower.contains("rate limit") || lower.contains("http 429") || lower.contains("status 429") {
         return Problem::custom(
             "Reddit is asking us to wait",
             "Too many requests arrived in a short time.",
@@ -391,7 +392,11 @@ mod tests {
         for area in areas {
             let problem = from_raw("something unexpected".into(), area);
             assert!(!problem.title.is_empty(), "{area:?}");
-            assert!(problem.message.ends_with('.'), "{area:?}: {}", problem.message);
+            assert!(
+                problem.message.ends_with('.'),
+                "{area:?}: {}",
+                problem.message
+            );
             assert!(problem.hint.ends_with('.'), "{area:?}: {}", problem.hint);
         }
     }

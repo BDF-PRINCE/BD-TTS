@@ -156,12 +156,8 @@ impl BatchQueue {
         if !self.order_is_mutable() {
             return;
         }
-        self.jobs.retain(|job| {
-            !matches!(
-                job.status,
-                BatchStatus::Done | BatchStatus::Failed
-            )
-        });
+        self.jobs
+            .retain(|job| !matches!(job.status, BatchStatus::Done | BatchStatus::Failed));
     }
 
     pub fn move_up(&mut self, index: usize) -> usize {
@@ -255,10 +251,7 @@ impl BatchQueue {
                 ))))
             }
             Err(error) => {
-                self.fail_permanently(
-                    index,
-                    format!("could not read the script: {error}"),
-                );
+                self.fail_permanently(index, format!("could not read the script: {error}"));
                 Some(Err(AppError::io("read the queue script", &path, error)))
             }
         }

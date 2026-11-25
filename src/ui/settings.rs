@@ -125,7 +125,8 @@ fn appearance(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
                     for (name, rgb) in crate::theme::ACCENTS {
                         let selected = app.cfg.appearance.accent == Some(rgb);
                         let color = egui::Color32::from_rgb(rgb[0], rgb[1], rgb[2]);
-                        if widgets::swatch(ui, theme, color, selected, name).clicked() && !selected {
+                        if widgets::swatch(ui, theme, color, selected, name).clicked() && !selected
+                        {
                             app.cfg.appearance.accent = Some(rgb);
                             app.mark_dirty();
                         }
@@ -242,9 +243,7 @@ fn audio(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
             theme,
             "Pause after a sentence",
             Some("Silence written between sentences."),
-            |ui| {
-                widgets::styled_slider(ui, theme, &mut sentence, 0.0..=1_000.0, 10.0, 0, " ms")
-            },
+            |ui| widgets::styled_slider(ui, theme, &mut sentence, 0.0..=1_000.0, 10.0, 0, " ms"),
         ) {
             app.cfg.audio.sentence_pause_ms = sentence.round() as u32;
             app.mark_dirty();
@@ -257,9 +256,7 @@ fn audio(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
             theme,
             "Pause after a paragraph",
             Some("Written where the story starts a new paragraph."),
-            |ui| {
-                widgets::styled_slider(ui, theme, &mut paragraph, 0.0..=2_000.0, 10.0, 0, " ms")
-            },
+            |ui| widgets::styled_slider(ui, theme, &mut paragraph, 0.0..=2_000.0, 10.0, 0, " ms"),
         ) {
             app.cfg.audio.paragraph_pause_ms = paragraph.round() as u32;
             app.mark_dirty();
@@ -314,7 +311,10 @@ fn audio(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
                     .show_ui(ui, |ui| {
                         for rate in SAMPLE_RATES {
                             let selected = app.cfg.audio.sample_rate == rate;
-                            if ui.selectable_label(selected, format!("{rate} Hz")).clicked() {
+                            if ui
+                                .selectable_label(selected, format!("{rate} Hz"))
+                                .clicked()
+                            {
                                 app.cfg.audio.sample_rate = rate;
                                 app.mark_dirty();
                             }

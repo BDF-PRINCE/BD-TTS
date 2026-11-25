@@ -44,7 +44,9 @@ pub struct CpuMeter {
 
 impl CpuMeter {
     pub fn new() -> Self {
-        Self { last: system_times() }
+        Self {
+            last: system_times(),
+        }
     }
 
     pub fn sample(&mut self) -> Option<f64> {
@@ -94,13 +96,7 @@ pub fn memory_mb() -> Option<f64> {
         pagefile_usage: 0,
         peak_pagefile_usage: 0,
     };
-    let ok = unsafe {
-        GetProcessMemoryInfo(
-            GetCurrentProcess(),
-            &mut counters,
-            counters.cb,
-        )
-    };
+    let ok = unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters, counters.cb) };
     if ok == 0 {
         None
     } else {
@@ -179,12 +175,18 @@ pub fn physical_cores() -> Option<usize> {
 
     let mut len: u32 = 0;
     // First call sizes the buffer; the expected failure leaves the size set.
-    let ok = unsafe { GetLogicalProcessorInformationEx(RELATION_PROCESSOR_CORE, std::ptr::null_mut(), &mut len) };
+    let ok = unsafe {
+        GetLogicalProcessorInformationEx(RELATION_PROCESSOR_CORE, std::ptr::null_mut(), &mut len)
+    };
     let err = std::io::Error::last_os_error();
-    if (ok != 0 || len == 0 || err.raw_os_error() != Some(ERROR_INSUFFICIENT_BUFFER) && err.raw_os_error() != Some(122))
-        && ok == 0 && len == 0 {
-            return None;
-        }
+    if (ok != 0
+        || len == 0
+        || err.raw_os_error() != Some(ERROR_INSUFFICIENT_BUFFER) && err.raw_os_error() != Some(122))
+        && ok == 0
+        && len == 0
+    {
+        return None;
+    }
 
     let mut buf = vec![0u8; len as usize];
     let ok = unsafe {

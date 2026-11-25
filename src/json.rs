@@ -71,7 +71,10 @@ impl Json {
 }
 
 /// Looks a field up in an object, naming it in the error when it is missing.
-pub(crate) fn field<'a>(object: &'a BTreeMap<String, Json>, name: &str) -> Result<&'a Json, String> {
+pub(crate) fn field<'a>(
+    object: &'a BTreeMap<String, Json>,
+    name: &str,
+) -> Result<&'a Json, String> {
     object
         .get(name)
         .ok_or_else(|| format!("missing field `{name}`"))

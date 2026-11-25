@@ -1,0 +1,13 @@
+# Normalise text files to LF in the repository and on checkout, so a Windows
+# working tree cannot commit line-ending churn.
+* text=auto eol=lf
+
+# Compiled assets are byte-exact; never touch their line endings.
+*.dll binary
+*.exe binary
+*.ico binary
+*.png binary
+*.ttf binary
+
+# espeak-ng's voice and language data is upstream GPL data, kept byte-for-byte.
+vendor/espeak/espeak-ng-data/** -text

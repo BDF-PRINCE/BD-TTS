@@ -305,11 +305,12 @@ fn run_pipeline(model: &ModelInfo, text: &str, options: &Options) -> Result<Outc
                 spoke = true;
             }
 
-            let last = chunk_index + 1 == chunks.len()
-                && segment_index + 1 == chunk.segments.len();
+            let last = chunk_index + 1 == chunks.len() && segment_index + 1 == chunk.segments.len();
             if spoke && !last {
                 let started = Instant::now();
-                spool.append_silence(pause_after(segment)).map_err(|e| e.to_string())?;
+                spool
+                    .append_silence(pause_after(segment))
+                    .map_err(|e| e.to_string())?;
                 stages.spool.push(millis(started));
             }
         }
@@ -385,7 +386,10 @@ fn print_pipeline(outcome: &Outcome) {
         outcome.generation_seconds,
         outcome.realtime_factor()
     );
-    println!("  chunking the whole text once: {:.2} ms", outcome.chunking_seconds * 1_000.0);
+    println!(
+        "  chunking the whole text once: {:.2} ms",
+        outcome.chunking_seconds * 1_000.0
+    );
     println!();
     println!("| Chunk stage | Steps | Median ms | Maximum ms |");
     println!("| --- | ---: | ---: | ---: |");
@@ -412,7 +416,10 @@ fn print_pipeline(outcome: &Outcome) {
         println!("| {} | {:.2} |", name, value);
     }
     println!();
-    println!("  generated audio measures {:.1} LUFS before normalisation", outcome.raw_lufs);
+    println!(
+        "  generated audio measures {:.1} LUFS before normalisation",
+        outcome.raw_lufs
+    );
 }
 
 fn slug(model: &ModelInfo) -> String {
@@ -432,7 +439,13 @@ fn slug(model: &ModelInfo) -> String {
     out.trim_matches('-').to_string()
 }
 
-fn request(model: &ModelInfo, text: &str, folder: &Path, name: &str, options: &Options) -> ExportRequest {
+fn request(
+    model: &ModelInfo,
+    text: &str,
+    folder: &Path,
+    name: &str,
+    options: &Options,
+) -> ExportRequest {
     ExportRequest {
         text: text.to_string(),
         voice: options.voice.clone(),
@@ -479,7 +492,8 @@ fn golden(found: &[ModelInfo], folder: &Path, options: &Options) -> Result<(), S
             let name = format!("golden-{index}");
             let req = request(model, sentence, &model_folder, &name, options);
             let started = Instant::now();
-            let outcome = export::run(&mut session, &req, &cancel, |_| {}).map_err(|e| e.to_string())?;
+            let outcome =
+                export::run(&mut session, &req, &cancel, |_| {}).map_err(|e| e.to_string())?;
             let bytes = fs::read(&outcome.path)
                 .map_err(|e| format!("could not read {}: {e}", outcome.path.display()))?;
             let samples = sample_count(&outcome.path)?;
@@ -522,7 +536,9 @@ fn golden(found: &[ModelInfo], folder: &Path, options: &Options) -> Result<(), S
         "note": "Written by bench-engine from the unchanged export path; the audio itself is not in git.",
         "files": recordings,
     });
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("docs").join("golden.json");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("docs")
+        .join("golden.json");
     let text = serde_json::to_string_pretty(&document)
         .map_err(|e| format!("could not format golden.json: {e}"))?;
     fs::write(&path, format!("{text}\n"))

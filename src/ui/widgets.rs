@@ -53,8 +53,11 @@ pub fn page_column<R>(ui: &mut Ui, max_width: f32, add: impl FnOnce(&mut Ui) -> 
 /// A 1 px hairline across the current width.
 pub fn hairline(ui: &mut Ui, theme: &Theme) {
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 1.0), Sense::hover());
-    ui.painter()
-        .hline(rect.x_range(), rect.center().y, Stroke::new(1.0, theme.border));
+    ui.painter().hline(
+        rect.x_range(),
+        rect.center().y,
+        Stroke::new(1.0, theme.border),
+    );
 }
 
 /// A card: the surface step above the page, hairline border, no shadow.
@@ -135,10 +138,7 @@ pub fn section(ui: &mut Ui, theme: &Theme, title: &str, description: &str) {
 /// sidebar draws one at the same height, so all header dividers share one y.
 pub fn page_header(ui: &mut Ui, theme: &Theme, title: &str, right: impl FnOnce(&mut Ui)) -> Rect {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(
-        Vec2::new(width, theme::HEADER_HEIGHT),
-        Sense::hover(),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, theme::HEADER_HEIGHT), Sense::hover());
     let mut child = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(rect)
@@ -195,7 +195,10 @@ pub fn tiny(ui: &mut Ui, theme: &Theme, text: impl Into<String>) -> Response {
 pub fn problem(ui: &mut Ui, theme: &Theme, problem: &Problem) -> Response {
     egui::Frame::NONE
         .fill(theme::mix(theme.card_bg, theme.danger, 0.1))
-        .stroke(Stroke::new(1.0, theme::mix(theme.border, theme.danger, 0.55)))
+        .stroke(Stroke::new(
+            1.0,
+            theme::mix(theme.border, theme.danger, 0.55),
+        ))
         .corner_radius(CornerRadius::same(theme::RADIUS_CONTROL))
         .inner_margin(egui::Margin::symmetric(
             theme::SPACE_3 as i8,
@@ -234,10 +237,18 @@ pub fn primary_button(ui: &mut Ui, theme: &Theme, label: &str, enabled: bool) ->
             theme.text_muted
         });
     let button = egui::Button::new(text)
-        .fill(if enabled { theme.accent_solid } else { theme.card_bg })
+        .fill(if enabled {
+            theme.accent_solid
+        } else {
+            theme.card_bg
+        })
         .stroke(Stroke::new(
             1.0,
-            if enabled { theme.accent_solid } else { theme.border },
+            if enabled {
+                theme.accent_solid
+            } else {
+                theme.border
+            },
         ))
         .corner_radius(CornerRadius::same(theme::RADIUS_CONTROL))
         .min_size(Vec2::new(
@@ -382,14 +393,22 @@ pub fn switch(ui: &mut Ui, theme: &Theme, on: &mut bool, label: &str) -> bool {
     );
     let painter = ui.painter();
     if response.hovered() {
-        painter.rect_filled(rect, CornerRadius::same(theme::RADIUS_CONTROL), theme.surface_hover);
+        painter.rect_filled(
+            rect,
+            CornerRadius::same(theme::RADIUS_CONTROL),
+            theme.surface_hover,
+        );
     }
     painter.text(
         egui::pos2(track.left() - theme::SPACE_2, rect.center().y),
         Align2::RIGHT_CENTER,
         if *on { "On" } else { "Off" },
         theme::font_medium(theme::TEXT_SECONDARY),
-        if *on { theme.accent } else { theme.text_secondary },
+        if *on {
+            theme.accent
+        } else {
+            theme.text_secondary
+        },
     );
     painter.text(
         egui::pos2(rect.left(), rect.center().y),
@@ -753,11 +772,15 @@ fn record_column_clip(ui: &Ui, clip: Rect) {
 
 #[cfg(any(test, feature = "bench"))]
 fn record_row(ui: &Ui, row: Rect, control: Rect, label_height: f32) {
-    push(ui, rows_id(), FormRow {
-        row,
-        control,
-        label_height,
-    });
+    push(
+        ui,
+        rows_id(),
+        FormRow {
+            row,
+            control,
+            label_height,
+        },
+    );
 }
 
 #[cfg(any(test, feature = "bench"))]

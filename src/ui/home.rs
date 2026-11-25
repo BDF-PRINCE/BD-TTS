@@ -63,9 +63,7 @@ fn page_head(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
             let counter = widgets::secondary(ui, theme, text);
             app.probe_note(|probe| probe.counter = Some(counter.rect));
         }
-        if app.cfg.network.reddit_enabled
-            && widgets::ghost_button(ui, theme, "Import").clicked()
-        {
+        if app.cfg.network.reddit_enabled && widgets::ghost_button(ui, theme, "Import").clicked() {
             app.import.open();
         }
         if widgets::ghost_button(ui, theme, "Paste")
@@ -84,7 +82,8 @@ fn columns(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
 
     let right_width = RIGHT_COLUMN.min((content.width() - LEFT_MIN - COLUMN_GAP).max(280.0));
     let left_width = (content.width() - right_width - COLUMN_GAP).max(240.0);
-    let left_rect = egui::Rect::from_min_size(content.min, egui::vec2(left_width, content.height()));
+    let left_rect =
+        egui::Rect::from_min_size(content.min, egui::vec2(left_width, content.height()));
     let right_rect = egui::Rect::from_min_max(
         egui::pos2(content.right() - right_width, content.top()),
         content.max,
@@ -203,48 +202,50 @@ fn editor_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme, height: f32) -> 
                 .auto_shrink([false, false])
                 .max_height(height)
                 .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let mut wrap_width = 0.0f32;
-                let mut layouter = |ui: &egui::Ui, buffer: &dyn egui::TextBuffer, wrap: f32| {
-                    wrap_width = wrap;
-                    let mut job = egui::text::LayoutJob::simple(
-                        buffer.as_str().to_owned(),
-                        theme::font_regular(theme::TEXT_EDITOR),
-                        theme.text_primary,
-                        wrap,
-                    );
-                    for section in &mut job.sections {
-                        section.format.line_height =
-                            Some(theme::TEXT_EDITOR * theme::EDITOR_LINE_HEIGHT);
+                    ui.set_width(ui.available_width());
+                    let mut wrap_width = 0.0f32;
+                    let mut layouter = |ui: &egui::Ui, buffer: &dyn egui::TextBuffer, wrap: f32| {
+                        wrap_width = wrap;
+                        let mut job = egui::text::LayoutJob::simple(
+                            buffer.as_str().to_owned(),
+                            theme::font_regular(theme::TEXT_EDITOR),
+                            theme.text_primary,
+                            wrap,
+                        );
+                        for section in &mut job.sections {
+                            section.format.line_height =
+                                Some(theme::TEXT_EDITOR * theme::EDITOR_LINE_HEIGHT);
+                        }
+                        ui.fonts_mut(|fonts| fonts.layout_job(job))
+                    };
+                    let edit = egui::TextEdit::multiline(&mut app.text)
+                        .frame(egui::Frame::NONE)
+                        .desired_rows(rows)
+                        .desired_width(f32::INFINITY)
+                        .font(theme::font_regular(theme::TEXT_EDITOR))
+                        .text_color(theme.text_primary)
+                        .hint_text("Paste or type your story here…")
+                        .margin(egui::Margin::same(0))
+                        .layouter(&mut layouter);
+                    let response = ui.add(edit);
+                    if std::mem::take(&mut app.focus_editor) {
+                        // An import just landed: take focus and put the caret at the
+                        // start of the story, where reading begins.
+                        response.request_focus();
+                        if let Some(mut state) =
+                            egui::text_edit::TextEditState::load(ui.ctx(), response.id)
+                        {
+                            state
+                                .cursor
+                                .set_char_range(Some(egui::text::CCursorRange::one(
+                                    egui::text::CCursor::new(0),
+                                )));
+                            state.store(ui.ctx(), response.id);
+                        }
                     }
-                    ui.fonts_mut(|fonts| fonts.layout_job(job))
-                };
-                let edit = egui::TextEdit::multiline(&mut app.text)
-                    .frame(egui::Frame::NONE)
-                    .desired_rows(rows)
-                    .desired_width(f32::INFINITY)
-                    .font(theme::font_regular(theme::TEXT_EDITOR))
-                    .text_color(theme.text_primary)
-                    .hint_text("Paste or type your story here…")
-                    .margin(egui::Margin::same(0))
-                    .layouter(&mut layouter);
-                let response = ui.add(edit);
-                if std::mem::take(&mut app.focus_editor) {
-                    // An import just landed: take focus and put the caret at the
-                    // start of the story, where reading begins.
-                    response.request_focus();
-                    if let Some(mut state) =
-                        egui::text_edit::TextEditState::load(ui.ctx(), response.id)
-                    {
-                        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(
-                            egui::text::CCursor::new(0),
-                        )));
-                        state.store(ui.ctx(), response.id);
-                    }
-                }
-                focused = response.has_focus();
-                (response.rect, wrap_width)
-            });
+                    focused = response.has_focus();
+                    (response.rect, wrap_width)
+                });
             app.probe_note(|probe| {
                 probe.editor_text = Some(output.inner.0);
                 probe.editor_wrap = Some(output.inner.1);
@@ -269,11 +270,16 @@ fn settings_column(app: &mut App, ui: &mut egui::Ui, theme: &Theme, rect: egui::
         .home_bar_height
         .max(theme::CONTROL_HEIGHT * 2.0)
         .min(rect.height() * 0.5);
-    let bar_rect =
-        egui::Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - bar_height), rect.max);
+    let bar_rect = egui::Rect::from_min_max(
+        egui::pos2(rect.left(), rect.bottom() - bar_height),
+        rect.max,
+    );
     let cards_rect = egui::Rect::from_min_max(
         rect.min,
-        egui::pos2(rect.right(), (bar_rect.top() - theme::SPACE_3).max(rect.top())),
+        egui::pos2(
+            rect.right(),
+            (bar_rect.top() - theme::SPACE_3).max(rect.top()),
+        ),
     );
 
     let mut cards_ui = ui.new_child(
@@ -408,9 +414,7 @@ fn voice_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                         );
                         for voice in voices {
                             let selected = app.voice.as_deref() == Some(voice.as_str());
-                            if ui
-                                .selectable_label(selected, voice_label(&voice))
-                                .clicked()
+                            if ui.selectable_label(selected, voice_label(&voice)).clicked()
                                 && !selected
                             {
                                 app.select_voice(voice);
@@ -556,7 +560,6 @@ fn output_card(app: &mut App, ui: &mut egui::Ui, theme: &Theme) -> egui::Rect {
                         .color(theme.text_muted),
                 );
             });
-
         },
     )
 }
@@ -600,8 +603,12 @@ fn results(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
             ui.add_space(theme::SPACE_2);
             let shown = path.display().to_string();
             ui.horizontal_wrapped(|ui| {
-                widgets::secondary(ui, theme, format!("Saved: {}", crate::paths::middle_ellipsis(&shown, 52)))
-                    .on_hover_text(&shown);
+                widgets::secondary(
+                    ui,
+                    theme,
+                    format!("Saved: {}", crate::paths::middle_ellipsis(&shown, 52)),
+                )
+                .on_hover_text(&shown);
                 if widgets::link_button(ui, theme, "Show in folder").clicked() {
                     open = Some(path.clone());
                 }
@@ -627,10 +634,7 @@ fn results(app: &mut App, ui: &mut egui::Ui, theme: &Theme) {
             theme,
             format!(
                 "{:.1} s audio · RTF {:.2} · {:.1} LUFS · {:.1} dBTP",
-                stats.audio_seconds,
-                stats.realtime_factor,
-                stats.final_lufs,
-                stats.final_peak_dbtp
+                stats.audio_seconds, stats.realtime_factor, stats.final_lufs, stats.final_peak_dbtp
             ),
         );
     }

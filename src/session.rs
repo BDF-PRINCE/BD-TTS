@@ -126,7 +126,10 @@ impl SessionStore {
         // autosave would replay the previous clean session's text and queue.
         if !was_open {
             connection
-                .execute("UPDATE session SET text = '', queue_json = NULL WHERE id = 1", [])
+                .execute(
+                    "UPDATE session SET text = '', queue_json = NULL WHERE id = 1",
+                    [],
+                )
                 .map_err(db_error)?;
             connection
                 .execute("DELETE FROM partial_jobs", [])
@@ -151,8 +154,8 @@ impl SessionStore {
             })
             .map_err(|e| AppError::msg(format!("The session writer could not start: {e}")))?;
 
-        let recovered = was_open
-            && (!text.trim().is_empty() || queue_json.is_some() || interrupted.is_some());
+        let recovered =
+            was_open && (!text.trim().is_empty() || queue_json.is_some() || interrupted.is_some());
         Ok((
             Self {
                 path: path.to_path_buf(),
@@ -278,7 +281,10 @@ fn writer_loop(connection: Connection, receiver: std::sync::mpsc::Receiver<Write
             }
             Write::ClearPartial => {
                 connection
-                    .execute("DELETE FROM partial_jobs WHERE id = ?1", params![ACTIVE_EXPORT])
+                    .execute(
+                        "DELETE FROM partial_jobs WHERE id = ?1",
+                        params![ACTIVE_EXPORT],
+                    )
                     .map_err(db_error)?;
             }
             Write::Close => {

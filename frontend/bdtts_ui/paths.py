@@ -90,18 +90,42 @@ def project_root() -> Path:
     return Path(__file__).resolve().parents[2]
 
 
+def target_dirs() -> list[Path]:
+    """Every directory Cargo may have written to, most specific first.
+
+    ``CARGO_TARGET_DIR`` wins, then a ``target-dir`` set in
+    ``.cargo/config.toml`` (this checkout builds outside the repo because its
+    path contains a space), then the default ``target`` folder.
+    """
+    root = project_root()
+    dirs: list[Path] = []
+    override = _env_path("CARGO_TARGET_DIR")
+    if override is not None:
+        dirs.append(override)
+    try:
+        config = (root / ".cargo" / "config.toml").read_text(encoding="utf-8")
+    except OSError:
+        config = ""
+    match = re.search(r'^\s*target-dir\s*=\s*"([^"]+)"', config, re.MULTILINE)
+    if match:
+        configured = Path(match.group(1)).expanduser()
+        dirs.append(configured if configured.is_absolute() else (root / configured).resolve())
+    dirs.append(root / "target")
+    return dirs
+
+
 def engine_binary() -> Path | None:
     override = _env_path("BD_TTS_ENGINE")
     if override is not None:
         return override
     suffix = ".exe" if sys.platform == "win32" else ""
     root = project_root()
-    candidates = [
-        root / "target" / "release" / f"bd-tts{suffix}",
-        root / "target" / "debug" / f"bd-tts{suffix}",
-        root / "dist" / "BD-TTS" / f"BD-TTS{suffix}",
-        root / "dist" / f"BD-TTS{suffix}",
-    ]
+    candidates: list[Path] = []
+    for directory in target_dirs():
+        candidates.append(directory / "release" / f"bd-tts{suffix}")
+        candidates.append(directory / "debug" / f"bd-tts{suffix}")
+    candidates.append(root / "dist" / "BD-TTS" / f"BD-TTS{suffix}")
+    candidates.append(root / "dist" / f"BD-TTS{suffix}")
     for candidate in candidates:
         if candidate.is_file():
             return candidate

@@ -83,10 +83,12 @@ fn encode_mp3(path: &Path, samples: &[f32], rate: u32, bitrate: u32) -> Result<(
     // SAFETY: the flush reported how many bytes it wrote.
     unsafe { out.set_len(out.len() + flushed) };
 
-    let mut file = BufWriter::new(File::create(path).map_err(|e| AppError::io("create MP3", path, e))?);
+    let mut file =
+        BufWriter::new(File::create(path).map_err(|e| AppError::io("create MP3", path, e))?);
     file.write_all(&out)
         .map_err(|e| AppError::io("write MP3", path, e))?;
-    file.flush().map_err(|e| AppError::io("flush MP3", path, e))?;
+    file.flush()
+        .map_err(|e| AppError::io("flush MP3", path, e))?;
     Ok(())
 }
 
@@ -112,10 +114,12 @@ fn encode_flac(path: &Path, samples: &[f32], rate: u32) -> Result<()> {
         .write(&mut sink)
         .map_err(|e| AppError::Encode(format!("FLAC write: {e}")))?;
     let bytes = sink.into_inner();
-    let mut file = BufWriter::new(File::create(path).map_err(|e| AppError::io("create FLAC", path, e))?);
+    let mut file =
+        BufWriter::new(File::create(path).map_err(|e| AppError::io("create FLAC", path, e))?);
     file.write_all(&bytes)
         .map_err(|e| AppError::io("write FLAC", path, e))?;
-    file.flush().map_err(|e| AppError::io("flush FLAC", path, e))?;
+    file.flush()
+        .map_err(|e| AppError::io("flush FLAC", path, e))?;
     Ok(())
 }
 
@@ -142,10 +146,12 @@ fn encode_ogg(path: &Path, samples: &[f32], rate: u32) -> Result<()> {
             .finish()
             .map_err(|e| AppError::Encode(format!("Vorbis finish: {e}")))?;
     }
-    let mut file = BufWriter::new(File::create(path).map_err(|e| AppError::io("create OGG", path, e))?);
+    let mut file =
+        BufWriter::new(File::create(path).map_err(|e| AppError::io("create OGG", path, e))?);
     file.write_all(&out)
         .map_err(|e| AppError::io("write OGG", path, e))?;
-    file.flush().map_err(|e| AppError::io("flush OGG", path, e))?;
+    file.flush()
+        .map_err(|e| AppError::io("flush OGG", path, e))?;
     Ok(())
 }
 

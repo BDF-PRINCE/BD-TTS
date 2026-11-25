@@ -143,8 +143,9 @@ pub fn begin_auth(
             "Add your Google OAuth client ID in the Publishing settings first.".to_string(),
         );
     }
-    let listener = TcpListener::bind(("127.0.0.1", REDIRECT_PORT))
-        .map_err(|error| format!("The OAuth callback port {REDIRECT_PORT} is unavailable: {error}"))?;
+    let listener = TcpListener::bind(("127.0.0.1", REDIRECT_PORT)).map_err(|error| {
+        format!("The OAuth callback port {REDIRECT_PORT} is unavailable: {error}")
+    })?;
     listener
         .set_nonblocking(true)
         .map_err(|error| format!("The OAuth callback could not be configured: {error}"))?;
@@ -192,12 +193,12 @@ fn auth_worker(
     loop {
         match listener.accept() {
             Ok((mut stream, _)) => {
-                stream
-                    .set_read_timeout(Some(Duration::from_secs(5)))
-                    .ok();
+                stream.set_read_timeout(Some(Duration::from_secs(5))).ok();
                 let mut reader = BufReader::new(match stream.try_clone() {
                     Ok(clone) => clone,
-                    Err(error) => return Err(format!("The OAuth callback could not be read: {error}")),
+                    Err(error) => {
+                        return Err(format!("The OAuth callback could not be read: {error}"))
+                    }
                 });
                 let mut request_line = String::new();
                 reader
@@ -212,9 +213,11 @@ fn auth_worker(
                 let body = if let Some(error) = &error {
                     format!("Google returned {error}. You can close this tab.")
                 } else if callback_state != state {
-                    "The sign-in state did not match. You can close this tab and try again.".to_string()
+                    "The sign-in state did not match. You can close this tab and try again."
+                        .to_string()
                 } else if code.is_empty() {
-                    "No authorization code arrived. You can close this tab and try again.".to_string()
+                    "No authorization code arrived. You can close this tab and try again."
+                        .to_string()
                 } else {
                     "BD-TTS is connected to YouTube. You can close this tab.".to_string()
                 };
@@ -432,7 +435,10 @@ fn publish(
         .map(|value| value.to_string());
     let init_body = read_body(init)?;
     if !(200..300).contains(&status) {
-        return Err(api_error(status, &parse_json(&init_body).unwrap_or_default()));
+        return Err(api_error(
+            status,
+            &parse_json(&init_body).unwrap_or_default(),
+        ));
     }
     let location = location.ok_or_else(|| {
         "YouTube accepted the upload request but did not return an upload URL.".to_string()
@@ -528,8 +534,8 @@ fn attach_thumbnail(
     video_id: &str,
     thumbnail: &Path,
 ) -> Result<(), String> {
-    let bytes = fs::read(thumbnail)
-        .map_err(|error| format!("The thumbnail could not be read: {error}"))?;
+    let bytes =
+        fs::read(thumbnail).map_err(|error| format!("The thumbnail could not be read: {error}"))?;
     let content_type = if thumbnail
         .extension()
         .and_then(|extension| extension.to_str())
@@ -540,7 +546,9 @@ fn attach_thumbnail(
         "image/jpeg"
     };
     let response = agent
-        .post(format!("{THUMBNAILS_URL}?uploadType=media&videoId={video_id}"))
+        .post(format!(
+            "{THUMBNAILS_URL}?uploadType=media&videoId={video_id}"
+        ))
         .header("Authorization", &format!("Bearer {token}"))
         .header("Content-Type", content_type)
         .send(&bytes)
@@ -572,7 +580,8 @@ fn read_body(mut response: ureq::http::Response<ureq::Body>) -> Result<Vec<u8>, 
 }
 
 fn parse_json(bytes: &[u8]) -> Result<serde_json::Value, String> {
-    serde_json::from_slice(bytes).map_err(|error| format!("YouTube returned an unreadable response: {error}"))
+    serde_json::from_slice(bytes)
+        .map_err(|error| format!("YouTube returned an unreadable response: {error}"))
 }
 
 fn api_error(status: u16, value: &serde_json::Value) -> String {
@@ -629,9 +638,15 @@ pub fn metadata_json(request: &PublishRequest) -> Result<String, String> {
         request.category_id.trim()
     };
     if !category.chars().all(|ch| ch.is_ascii_digit()) {
-        return Err("The YouTube category must be a numeric id (22 is People & Blogs).".to_string());
+        return Err(
+            "The YouTube category must be a numeric id (22 is People & Blogs).".to_string(),
+        );
     }
-    if let Some(publish_at) = request.publish_at.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(publish_at) = request
+        .publish_at
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         if request.privacy != Privacy::Private {
             return Err("A scheduled upload must be set to Private.".to_string());
         }
@@ -643,7 +658,11 @@ pub fn metadata_json(request: &PublishRequest) -> Result<String, String> {
         "privacyStatus": request.privacy.api_value(),
         "selfDeclaredMadeForKids": request.made_for_kids,
     });
-    if let Some(publish_at) = request.publish_at.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(publish_at) = request
+        .publish_at
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         status["publishAt"] = json!(publish_at.trim());
     }
     let value = json!({
@@ -655,7 +674,8 @@ pub fn metadata_json(request: &PublishRequest) -> Result<String, String> {
         },
         "status": status
     });
-    serde_json::to_string(&value).map_err(|error| format!("Publishing metadata could not be built: {error}"))
+    serde_json::to_string(&value)
+        .map_err(|error| format!("Publishing metadata could not be built: {error}"))
 }
 
 /// The SRT the Publishing panel offers by default, generated from the newest
@@ -670,7 +690,8 @@ pub fn auto_caption() -> Result<Option<PathBuf>, String> {
         return Ok(None);
     }
     let folder = paths::cache_dir().join("youtube");
-    fs::create_dir_all(&folder).map_err(|error| format!("The caption folder could not be created: {error}"))?;
+    fs::create_dir_all(&folder)
+        .map_err(|error| format!("The caption folder could not be created: {error}"))?;
     let path = folder.join(format!("captions-{}.srt", paths::timestamp_compact()));
     formats::write(&path, CaptionFormat::Srt, &cues)
         .map_err(|error| format!("The captions could not be prepared: {error}"))?;
@@ -722,7 +743,11 @@ fn percent_decode(value: &str) -> String {
                 continue;
             }
         }
-        out.push(if bytes[index] == b'+' { b' ' } else { bytes[index] });
+        out.push(if bytes[index] == b'+' {
+            b' '
+        } else {
+            bytes[index]
+        });
         index += 1;
     }
     String::from_utf8_lossy(&out).to_string()
@@ -730,7 +755,8 @@ fn percent_decode(value: &str) -> String {
 
 fn random_base64(bytes: usize) -> Result<String, String> {
     let mut buffer = vec![0u8; bytes];
-    getrandom::fill(&mut buffer).map_err(|error| format!("Secure random data is unavailable: {error}"))?;
+    getrandom::fill(&mut buffer)
+        .map_err(|error| format!("Secure random data is unavailable: {error}"))?;
     Ok(base64_url(&buffer))
 }
 
@@ -756,13 +782,15 @@ fn base64_url(bytes: &[u8]) -> String {
 fn save_token(token: &TokenRecord) -> Result<(), String> {
     let path = paths::youtube_token_path();
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| format!("The token folder could not be created: {error}"))?;
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("The token folder could not be created: {error}"))?;
     }
     let plain = serde_json::to_vec(token)
         .map_err(|error| format!("The YouTube token could not be serialised: {error}"))?;
     let protected = protect(&plain)?;
     let temp = PathBuf::from(format!("{}.partial", path.display()));
-    fs::write(&temp, protected).map_err(|error| format!("The YouTube token could not be written: {error}"))?;
+    fs::write(&temp, protected)
+        .map_err(|error| format!("The YouTube token could not be written: {error}"))?;
     paths::replace_file(&temp, &path)
         .map_err(|error| format!("The YouTube token could not be moved into place: {error}"))
 }
@@ -827,9 +855,7 @@ fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
             std::io::Error::last_os_error()
         ));
     }
-    let result = unsafe {
-        std::slice::from_raw_parts(output.data, output.size as usize).to_vec()
-    };
+    let result = unsafe { std::slice::from_raw_parts(output.data, output.size as usize).to_vec() };
     unsafe { LocalFree(output.data as *mut c_void) };
     Ok(result)
 }
@@ -880,9 +906,7 @@ fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
             std::io::Error::last_os_error()
         ));
     }
-    let result = unsafe {
-        std::slice::from_raw_parts(output.data, output.size as usize).to_vec()
-    };
+    let result = unsafe { std::slice::from_raw_parts(output.data, output.size as usize).to_vec() };
     unsafe { LocalFree(output.data as *mut c_void) };
     Ok(result)
 }

@@ -15,8 +15,8 @@ pub const TARGET_TOKENS_MAX: usize = 200;
 pub const CHARS_PER_TOKEN: f32 = 1.2;
 
 const ABBREVIATIONS: &[&str] = &[
-    "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St.", "Mt.", "Ft.", "vs.", "etc.",
-    "e.g.", "i.e.", "a.m.", "p.m.", "No.", "Inc.", "Ltd.", "Co.", "U.S.", "U.K.",
+    "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St.", "Mt.", "Ft.", "vs.", "etc.", "e.g.",
+    "i.e.", "a.m.", "p.m.", "No.", "Inc.", "Ltd.", "Co.", "U.S.", "U.K.",
 ];
 
 const LONG_PAUSE: &str = "[long pause]";
@@ -39,11 +39,15 @@ pub struct Chunk {
 
 impl Chunk {
     pub fn paragraph_end(&self) -> bool {
-        self.segments.last().is_some_and(|segment| segment.paragraph_end)
+        self.segments
+            .last()
+            .is_some_and(|segment| segment.paragraph_end)
     }
 
     pub fn long_pause(&self) -> bool {
-        self.segments.last().is_some_and(|segment| segment.long_pause)
+        self.segments
+            .last()
+            .is_some_and(|segment| segment.long_pause)
     }
 }
 
@@ -254,7 +258,8 @@ fn split_sentences(paragraph: &str) -> Vec<String> {
         let ch = chars[index];
         if matches!(ch, '.' | '!' | '?' | '…') {
             let mut end = index + 1;
-            while end < chars.len() && matches!(chars[end], '.' | '!' | '?' | '…' | '"' | '\'' | '”' | '’')
+            while end < chars.len()
+                && matches!(chars[end], '.' | '!' | '?' | '…' | '"' | '\'' | '”' | '’')
             {
                 end += 1;
             }
@@ -299,8 +304,7 @@ fn word_before(paragraph: &str, index: usize) -> String {
 
 fn is_abbreviation(paragraph: &str, index: usize) -> bool {
     const NON_TERMINAL: &[&str] = &[
-        "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St.", "Mt.", "Ft.", "No.",
-        "vs.",
+        "Mr.", "Mrs.", "Ms.", "Dr.", "Prof.", "Sr.", "Jr.", "St.", "Mt.", "Ft.", "No.", "vs.",
     ];
     let word = word_before(paragraph, index);
     if !ABBREVIATIONS
@@ -318,10 +322,7 @@ fn is_abbreviation(paragraph: &str, index: usize) -> bool {
     // Time and list abbreviations (`p.m.`, `etc.`) can end a sentence. They only
     // stay attached when the next word continues in lower case.
     let after = paragraph.get(index + 1..).unwrap_or("").trim_start();
-    !after
-        .chars()
-        .next()
-        .is_some_and(|ch| ch.is_uppercase())
+    !after.chars().next().is_some_and(|ch| ch.is_uppercase())
 }
 
 fn is_decimal(paragraph: &str, index: usize) -> bool {
@@ -331,7 +332,9 @@ fn is_decimal(paragraph: &str, index: usize) -> bool {
 }
 
 fn token_len(phonemes: &str) -> usize {
-    crate::engine::vocab::known_phonemes(phonemes).chars().count()
+    crate::engine::vocab::known_phonemes(phonemes)
+        .chars()
+        .count()
 }
 
 /// Splits phoneme text at punctuation, falling back to spaces and then to a
@@ -448,10 +451,7 @@ mod tests {
     #[test]
     fn abbreviations_stay_inside_a_sentence() {
         let result = split_sentences("Dr. Smith arrived at 3 p.m. He was late.");
-        assert_eq!(
-            result,
-            vec!["Dr. Smith arrived at 3 p.m.", "He was late."]
-        );
+        assert_eq!(result, vec!["Dr. Smith arrived at 3 p.m.", "He was late."]);
     }
 
     #[test]
@@ -508,7 +508,11 @@ mod tests {
         }
         assert!(chunks.last().is_some_and(Chunk::paragraph_end));
         assert_eq!(
-            chunks.iter().map(|chunk| chunk.text.as_str()).collect::<Vec<_>>().join(" "),
+            chunks
+                .iter()
+                .map(|chunk| chunk.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" "),
             sentence.repeat(20).trim()
         );
     }
@@ -523,7 +527,9 @@ mod tests {
             chunks.len()
         );
         assert!(chunks.iter().all(|chunk| chunk.segments.len() > 1));
-        assert!(chunks.iter().all(|chunk| estimate_tokens(&chunk.text) <= 300));
+        assert!(chunks
+            .iter()
+            .all(|chunk| estimate_tokens(&chunk.text) <= 300));
     }
 
     #[test]

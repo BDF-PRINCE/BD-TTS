@@ -89,10 +89,9 @@ pub fn model_in_dir(dir: &Path) -> Option<ModelInfo> {
             .unwrap_or_default();
         match ext.as_str() {
             "onnx" => onnx_files.push(path),
-            "bin"
-                if voices_file.is_none() => {
-                    voices_file = Some(path);
-                }
+            "bin" if voices_file.is_none() => {
+                voices_file = Some(path);
+            }
             _ => {}
         }
     }
@@ -105,8 +104,7 @@ pub fn model_in_dir(dir: &Path) -> Option<ModelInfo> {
     let id = format!(
         "{}|{}",
         dir.to_string_lossy(),
-        onnx
-            .file_name()
+        onnx.file_name()
             .map(|n| n.to_string_lossy().to_string())
             .unwrap_or_default()
     );
@@ -126,10 +124,7 @@ fn precision_of(onnx: &Path) -> Precision {
         .file_name()
         .map(|n| n.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
-    if name.contains("int8")
-        || name.contains("q8")
-        || name.contains("quant")
-        || name.contains("u8")
+    if name.contains("int8") || name.contains("q8") || name.contains("quant") || name.contains("u8")
     {
         Precision::Int8
     } else {
@@ -262,7 +257,8 @@ pub const VOICES: [&str; 2] = ["am_adam", "af_alloy"];
 
 /// Voices stored in a `.bin` (NumPy `.npz`) archive, grouped by prefix.
 pub fn list_voices(voices_path: &Path) -> Result<BTreeMap<String, Vec<String>>> {
-    let bytes = fs::read(voices_path).map_err(|e| AppError::io("read voices file", voices_path, e))?;
+    let bytes =
+        fs::read(voices_path).map_err(|e| AppError::io("read voices file", voices_path, e))?;
     let reader = std::io::Cursor::new(bytes);
     let mut archive = zip::ZipArchive::new(reader)
         .map_err(|e| AppError::Message(format!("{}: {e}", voices_path.display())))?;
@@ -270,12 +266,7 @@ pub fn list_voices(voices_path: &Path) -> Result<BTreeMap<String, Vec<String>>> 
     for i in 0..archive.len() {
         let entry = match archive.by_index(i) {
             Ok(e) => e,
-            Err(e) => {
-                return Err(AppError::Message(format!(
-                    "{}: {e}",
-                    voices_path.display()
-                )))
-            }
+            Err(e) => return Err(AppError::Message(format!("{}: {e}", voices_path.display()))),
         };
         let name = match entry.name() {
             Ok(name) => name.to_string(),
@@ -340,7 +331,10 @@ mod tests {
     fn versions_are_normalised_to_three_parts() {
         assert_eq!(normalize_version("1.0 (fp32)").as_deref(), Some("1.0.0"));
         assert_eq!(normalize_version("v1.0.2").as_deref(), Some("1.0.2"));
-        assert_eq!(version_from_name("kokoro-v1.0.onnx").as_deref(), Some("1.0.0"));
+        assert_eq!(
+            version_from_name("kokoro-v1.0.onnx").as_deref(),
+            Some("1.0.0")
+        );
         assert_eq!(
             version_from_name("kokoro-v1.0.int8.onnx").as_deref(),
             Some("1.0.0")
@@ -396,7 +390,12 @@ mod tests {
             let file = fs::File::create(&path).expect("create");
             let mut zip = zip::ZipWriter::new(file);
             let options = zip::write::SimpleFileOptions::default();
-            for name in ["af_heart.npy", "af_alloy.npy", "am_adam.npy", "bm_george.npy"] {
+            for name in [
+                "af_heart.npy",
+                "af_alloy.npy",
+                "am_adam.npy",
+                "bm_george.npy",
+            ] {
                 zip.start_file(name, options).expect("start file");
                 zip.write_all(&[0u8; 4]).expect("write");
             }

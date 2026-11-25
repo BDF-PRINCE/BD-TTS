@@ -39,9 +39,23 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(theme::SPACE_1);
     nav_item(app, ui, Tab::Captions, "Captions", Icon::Captions, compact);
     ui.add_space(theme::SPACE_1);
-    nav_item(app, ui, Tab::Production, "Production", Icon::Production, compact);
+    nav_item(
+        app,
+        ui,
+        Tab::Production,
+        "Production",
+        Icon::Production,
+        compact,
+    );
     ui.add_space(theme::SPACE_1);
-    nav_item(app, ui, Tab::Benchmark, "Benchmark", Icon::Benchmark, compact);
+    nav_item(
+        app,
+        ui,
+        Tab::Benchmark,
+        "Benchmark",
+        Icon::Benchmark,
+        compact,
+    );
     ui.add_space(theme::SPACE_1);
     nav_item(app, ui, Tab::Settings, "Settings", Icon::Sliders, compact);
 }
@@ -87,10 +101,8 @@ fn nav_item(app: &mut App, ui: &mut egui::Ui, tab: Tab, label: &str, icon: Icon,
     } else {
         theme::CONTROL_HEIGHT + theme::SPACE_1
     };
-    let (row, response) = ui.allocate_exact_size(
-        egui::vec2(ui.available_width(), row_height),
-        Sense::click(),
-    );
+    let (row, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), row_height), Sense::click());
     let item = egui::Rect::from_min_max(
         egui::pos2(row.left() + theme::SPACE_3, row.top()),
         egui::pos2(row.right() - theme::SPACE_3, row.bottom()),
@@ -147,14 +159,10 @@ fn nav_item(app: &mut App, ui: &mut egui::Ui, tab: Tab, label: &str, icon: Icon,
 
     // The custom-painted row is still a real selectable control for assistive
     // technology, and Enter/Space activate it when it has keyboard focus.
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::Role::Button, true, active, label)
-    });
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, active, label));
     let activated = response.clicked()
         || (response.has_focus()
-            && ui.input(|i| {
-                i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)
-            }));
+            && ui.input(|i| i.key_pressed(egui::Key::Enter) || i.key_pressed(egui::Key::Space)));
     if activated {
         app.set_tab(tab);
     }
@@ -249,7 +257,10 @@ fn sliders_icon(painter: &egui::Painter, center: egui::Pos2, color: Color32, bg:
     let (x, y) = (center.x, center.y);
     for (offset, knob) in [(-6.0, 3.5), (0.0, -3.5), (6.0, 1.5)] {
         painter.line_segment(
-            [egui::pos2(x - 9.0, y + offset), egui::pos2(x + 9.0, y + offset)],
+            [
+                egui::pos2(x - 9.0, y + offset),
+                egui::pos2(x + 9.0, y + offset),
+            ],
             stroke,
         );
         let knob_center = egui::pos2(x + knob, y + offset);
@@ -303,10 +314,7 @@ pub fn status_parts(
         EngineStatus::Generating => {
             let title = match progress {
                 Some(progress) if progress.total > 0 => {
-                    format!(
-                        "Generating · chunk {} of {}",
-                        progress.done, progress.total
-                    )
+                    format!("Generating · chunk {} of {}", progress.done, progress.total)
                 }
                 _ => "Generating · preparing".to_string(),
             };
@@ -397,7 +405,11 @@ mod tests {
             (EngineStatus::Loading, theme.warn, "Loading model…"),
             (EngineStatus::Idle, theme.text_muted, "Model unloaded"),
             (EngineStatus::NoModel, theme.warn, "No model"),
-            (EngineStatus::Generating, theme.info, "Generating · chunk 3 of 9"),
+            (
+                EngineStatus::Generating,
+                theme.info,
+                "Generating · chunk 3 of 9",
+            ),
             (
                 EngineStatus::Ready {
                     provider: "cpu".into(),

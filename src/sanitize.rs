@@ -26,18 +26,28 @@ pub fn sanitize(input: &str, dictionary: &[Pronunciation]) -> String {
 
     text = strip_fences_and_markers(&text);
     text = replace_cached(&text, &IMAGE_SLOT, r"!\[([^\]]*)\]\([^)]*\)", |captures| {
-        captures.get(1).map_or(String::new(), |m| m.as_str().to_string())
+        captures
+            .get(1)
+            .map_or(String::new(), |m| m.as_str().to_string())
     });
     text = replace_cached(&text, &LINK_SLOT, r"\[([^\]]+)\]\([^)]*\)", |captures| {
-        captures.get(1).map_or(String::new(), |m| m.as_str().to_string())
+        captures
+            .get(1)
+            .map_or(String::new(), |m| m.as_str().to_string())
     });
     text = replace_cached(
         &text,
         &REFERENCE_SLOT,
         r"\[([^\]]+)\]\[[^\]]*\]",
-        |captures| captures.get(1).map_or(String::new(), |m| m.as_str().to_string()),
+        |captures| {
+            captures
+                .get(1)
+                .map_or(String::new(), |m| m.as_str().to_string())
+        },
     );
-    text = replace_cached(&text, &URL_SLOT, r"(?i)https?://[^\s<>]+", |_| String::new());
+    text = replace_cached(&text, &URL_SLOT, r"(?i)https?://[^\s<>]+", |_| {
+        String::new()
+    });
     text = replace_cached(&text, &HTML_SLOT, r"<[^>]+>", |_| " ".to_string());
     text = decode_entities(&text);
     text = apply_dictionary(&text, dictionary);
@@ -56,8 +66,10 @@ pub fn sanitize(input: &str, dictionary: &[Pronunciation]) -> String {
     text.trim().to_string()
 }
 
-const CURRENCY: &str = r"(?i)([$£€¥])\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(million|billion|trillion|thousand|bn|b|m|k)?";
-const PERCENT: &str = r"(?i)\b([0-9][0-9,]*(?:\.[0-9]+)?)\s*(million|billion|trillion|thousand|bn|b|m|k)?\s*%";
+const CURRENCY: &str =
+    r"(?i)([$£€¥])\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(million|billion|trillion|thousand|bn|b|m|k)?";
+const PERCENT: &str =
+    r"(?i)\b([0-9][0-9,]*(?:\.[0-9]+)?)\s*(million|billion|trillion|thousand|bn|b|m|k)?\s*%";
 const ORDINAL: &str = r"(?i)\b([0-9][0-9,]*)(st|nd|rd|th)\b";
 const NUMBER: &str =
     r"(?i)\b([0-9][0-9,]*(?:\.[0-9]+)?)(?:\s*(million|billion|trillion|thousand|bn|b|m|k))?\b";
@@ -232,7 +244,9 @@ fn verbalize_currency(captures: &Captures<'_>) -> String {
     let raw = captures.get(2).map_or("", |m| m.as_str());
     let unit = captures.get(3).map_or("", |m| m.as_str());
     let Some((whole, fraction)) = parse_number(raw) else {
-        return captures.get(0).map_or(String::new(), |m| m.as_str().to_string());
+        return captures
+            .get(0)
+            .map_or(String::new(), |m| m.as_str().to_string());
     };
     let amount = verbalize_parsed(whole, &fraction, unit);
     let currency = match symbol {
@@ -259,14 +273,18 @@ fn verbalize_percent(captures: &Captures<'_>) -> String {
         Some((whole, fraction)) => {
             format!("{} percent", verbalize_parsed(whole, &fraction, unit))
         }
-        None => captures.get(0).map_or(String::new(), |m| m.as_str().to_string()),
+        None => captures
+            .get(0)
+            .map_or(String::new(), |m| m.as_str().to_string()),
     }
 }
 
 fn verbalize_ordinal(captures: &Captures<'_>) -> String {
     let raw = captures.get(1).map_or("", |m| m.as_str());
     let Ok(number) = raw.replace(',', "").parse::<u64>() else {
-        return captures.get(0).map_or(String::new(), |m| m.as_str().to_string());
+        return captures
+            .get(0)
+            .map_or(String::new(), |m| m.as_str().to_string());
     };
     ordinal_words(number).unwrap_or_else(|| format!("{number}"))
 }
@@ -274,12 +292,19 @@ fn verbalize_ordinal(captures: &Captures<'_>) -> String {
 fn verbalize_number(captures: &Captures<'_>) -> String {
     let raw = captures.get(1).map_or("", |m| m.as_str());
     let unit = captures.get(2).map_or("", |m| m.as_str());
-    if unit.is_empty() && !raw.contains(',') && !raw.contains('.') && raw.len() > 1 && raw.starts_with('0') {
+    if unit.is_empty()
+        && !raw.contains(',')
+        && !raw.contains('.')
+        && raw.len() > 1
+        && raw.starts_with('0')
+    {
         return digits_words(raw);
     }
     match parse_number(raw) {
         Some((whole, fraction)) => verbalize_parsed(whole, &fraction, unit),
-        None => captures.get(0).map_or(String::new(), |m| m.as_str().to_string()),
+        None => captures
+            .get(0)
+            .map_or(String::new(), |m| m.as_str().to_string()),
     }
 }
 
@@ -374,8 +399,25 @@ pub fn number_words(number: u64) -> String {
 
 fn under_thousand(number: u32) -> String {
     const ONES: [&str; 20] = [
-        "zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
-        "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen",
+        "zero",
+        "one",
+        "two",
+        "three",
+        "four",
+        "five",
+        "six",
+        "seven",
+        "eight",
+        "nine",
+        "ten",
+        "eleven",
+        "twelve",
+        "thirteen",
+        "fourteen",
+        "fifteen",
+        "sixteen",
+        "seventeen",
+        "eighteen",
         "nineteen",
     ];
     const TENS: [&str; 10] = [
@@ -520,7 +562,13 @@ fn clean_unicode(input: &str) -> String {
             '\u{00a0}' | '\u{2007}' | '\u{202f}' => ' ',
             c if c.is_control() => ' ',
             c if c.is_alphabetic() || c.is_ascii_digit() => c,
-            c if matches!(c, '.' | ',' | '!' | '?' | ';' | ':' | '\'' | '"' | '(' | ')' | '-' | '[' | ']' | '/') => c,
+            c if matches!(
+                c,
+                '.' | ',' | '!' | '?' | ';' | ':' | '\'' | '"' | '(' | ')' | '-' | '[' | ']' | '/'
+            ) =>
+            {
+                c
+            }
             c if c.is_whitespace() => ' ',
             _ => ' ',
         };
@@ -617,7 +665,10 @@ mod tests {
 
     #[test]
     fn numbers_are_words_and_ordinals_are_spoken() {
-        assert_eq!(said("There are 1,250 people on the 3rd floor."), "There are one thousand two hundred fifty people on the third floor.");
+        assert_eq!(
+            said("There are 1,250 people on the 3rd floor."),
+            "There are one thousand two hundred fifty people on the third floor."
+        );
         assert_eq!(said("The code is 007."), "The code is zero zero seven.");
     }
 

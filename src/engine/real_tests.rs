@@ -48,9 +48,7 @@ fn models_dir() -> PathBuf {
             return candidate;
         }
     }
-    panic!(
-        "no models found; set BD_TTS_MODELS to a folder holding a Kokoro .onnx and voices .bin"
-    );
+    panic!("no models found; set BD_TTS_MODELS to a folder holding a Kokoro .onnx and voices .bin");
 }
 
 fn all_models() -> Vec<ModelInfo> {
@@ -71,7 +69,13 @@ fn fp32_model() -> ModelInfo {
 fn work_dir(tag: &str) -> PathBuf {
     let safe: String = tag
         .chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' {
+                c
+            } else {
+                '-'
+            }
+        })
         .collect();
     let safe: String = safe.trim_matches('-').chars().take(40).collect();
     let dir = std::env::temp_dir().join(format!("bdtts-real-{safe}-{}", std::process::id()));
@@ -80,7 +84,13 @@ fn work_dir(tag: &str) -> PathBuf {
     dir
 }
 
-fn request(model: ModelInfo, text: &str, folder: &Path, format: Format, chunks: usize) -> ExportRequest {
+fn request(
+    model: ModelInfo,
+    text: &str,
+    folder: &Path,
+    format: Format,
+    chunks: usize,
+) -> ExportRequest {
     let _ = chunks;
     ExportRequest {
         text: text.to_string(),
@@ -130,8 +140,8 @@ fn real_durations_match_the_python_reference() {
     phoneme::ensure_loaded().expect("espeak");
 
     for (sentence, expected) in REFERENCE {
-        let phonemes = phoneme::with_espeak(|espeak| espeak.phonemize(sentence, "en-us"))
-            .expect("phonemize");
+        let phonemes =
+            phoneme::with_espeak(|espeak| espeak.phonemize(sentence, "en-us")).expect("phonemize");
         let known = vocab::known_phonemes(&phonemes);
         let tokens = vocab::phonemes_to_tokens(&known);
         assert!(!tokens.is_empty(), "no tokens for {sentence:?}");
@@ -219,8 +229,7 @@ fn real_export_writes_every_format() {
             outcome.stats.final_peak_dbtp
         );
         assert!(
-            (outcome.stats.final_lufs - (-16.0)).abs() < 1.0
-                || outcome.stats.peak_limited,
+            (outcome.stats.final_lufs - (-16.0)).abs() < 1.0 || outcome.stats.peak_limited,
             "loudness {:.2} LUFS missed the target without being peak limited",
             outcome.stats.final_lufs
         );
@@ -307,7 +316,8 @@ fn real_voice_switch_changes_the_timbre() {
     let model = fp32_model();
     let mut session = Kokoro::load(&model, crate::sys::default_threads()).expect("load model");
     phoneme::ensure_loaded().expect("espeak");
-    let phonemes = phoneme::with_espeak(|e| e.phonemize("Hello world.", "en-us")).expect("phonemize");
+    let phonemes =
+        phoneme::with_espeak(|e| e.phonemize("Hello world.", "en-us")).expect("phonemize");
     let tokens = vocab::phonemes_to_tokens(&vocab::known_phonemes(&phonemes));
     let mut outputs = Vec::new();
     for voice in ["af_heart", "am_michael", "bf_emma"] {

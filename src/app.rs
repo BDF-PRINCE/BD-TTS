@@ -466,11 +466,13 @@ impl App {
 
     /// Records a measured rect while the layout tests are watching.
     pub fn region(&mut self, name: &'static str, rect: egui::Rect, in_scroll: bool) {
-        self.probe_note(|probe| probe.regions.push(Region {
-            name,
-            rect,
-            in_scroll,
-        }));
+        self.probe_note(|probe| {
+            probe.regions.push(Region {
+                name,
+                rect,
+                in_scroll,
+            })
+        });
     }
 
     /// Runs `update` on the probe, if one is attached.
@@ -542,7 +544,8 @@ impl App {
     }
 
     fn push_voice(&mut self) {
-        let (Some(model), Some(voice)) = (self.selected_model().cloned(), self.voice.clone()) else {
+        let (Some(model), Some(voice)) = (self.selected_model().cloned(), self.voice.clone())
+        else {
             return;
         };
         self.cfg.last.voice = Some(voice.clone());
@@ -883,7 +886,10 @@ impl App {
             .presets
             .as_mut()
             .ok_or_else(|| "Voice presets are unavailable.".to_string())?;
-        store.upsert(preset).map(|_| ()).map_err(|error| error.to_string())
+        store
+            .upsert(preset)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     pub fn delete_preset(&mut self, name: &str) -> Result<(), String> {
@@ -892,12 +898,18 @@ impl App {
             .presets
             .as_mut()
             .ok_or_else(|| "Voice presets are unavailable.".to_string())?;
-        store.remove(name).map(|_| ()).map_err(|error| error.to_string())
+        store
+            .remove(name)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
     }
 
     fn capture_sample(&mut self) {
         let Some(live) = &self.live else { return };
-        if self.last_sample.is_some_and(|last| last.elapsed() < Duration::from_secs(1)) {
+        if self
+            .last_sample
+            .is_some_and(|last| last.elapsed() < Duration::from_secs(1))
+        {
             return;
         }
         let cpu = self.cpu_meter.sample();
@@ -947,103 +959,101 @@ impl App {
 
     fn handle_event(&mut self, event: Event) {
         match event {
-                Event::Status(status) => {
-                    if self.engine_busy() && !matches!(status, EngineStatus::Generating) {
-                        return;
-                    }
-                    self.status = status;
+            Event::Status(status) => {
+                if self.engine_busy() && !matches!(status, EngineStatus::Generating) {
+                    return;
                 }
-                // Progress never reaches here: `drain_events` keeps only the
-                // newest update and applies it through `apply_progress`.
-                Event::Progress(_) => {}
-                Event::Finished(outcome) => {
-                    self.exporting = false;
-                    self.live = None;
-                    self.stats = Some(outcome.stats.clone());
-                    self.cache_stats = cache::stats();
-                    self.benchmarks.insert(0, outcome.stats.clone());
-                    self.benchmarks.truncate(10);
-                    let batch_index = self.active_batch.take();
-                    if let Some(index) = batch_index {
-                        self.production.batch.succeeded(index, outcome.path.clone());
-                        self.production.batch_message = Some(Ok(format!(
-                            "Finished {}",
-                            outcome.path.display()
-                        )));
-                        self.save_queue_to_session();
-                    } else {
-                        self.result = Some(ExportResultLine::Saved(outcome.path.clone()));
-                    }
-                    if let Some(session) = &self.session {
-                        session.clear_partial();
-                    }
-                    // The export just wrote a timing manifest for the Captions tab.
-                    self.captions_stale = true;
-                    self.caption_tab.auto_select = true;
+                self.status = status;
+            }
+            // Progress never reaches here: `drain_events` keeps only the
+            // newest update and applies it through `apply_progress`.
+            Event::Progress(_) => {}
+            Event::Finished(outcome) => {
+                self.exporting = false;
+                self.live = None;
+                self.stats = Some(outcome.stats.clone());
+                self.cache_stats = cache::stats();
+                self.benchmarks.insert(0, outcome.stats.clone());
+                self.benchmarks.truncate(10);
+                let batch_index = self.active_batch.take();
+                if let Some(index) = batch_index {
+                    self.production.batch.succeeded(index, outcome.path.clone());
+                    self.production.batch_message =
+                        Some(Ok(format!("Finished {}", outcome.path.display())));
+                    self.save_queue_to_session();
+                } else {
+                    self.result = Some(ExportResultLine::Saved(outcome.path.clone()));
+                }
+                if let Some(session) = &self.session {
+                    session.clear_partial();
+                }
+                // The export just wrote a timing manifest for the Captions tab.
+                self.captions_stale = true;
+                self.caption_tab.auto_select = true;
+                self.pump_batch();
+            }
+            Event::Failed(message) => {
+                self.exporting = false;
+                self.live = None;
+                let batch_index = self.active_batch.take();
+                if let Some(index) = batch_index {
+                    self.production.batch.failed(index, message.clone());
+                    self.production.batch_message = Some(Err(message));
+                    self.save_queue_to_session();
                     self.pump_batch();
+                } else {
+                    self.result = Some(ExportResultLine::Error(message));
                 }
-                Event::Failed(message) => {
-                    self.exporting = false;
-                    self.live = None;
-                    let batch_index = self.active_batch.take();
-                    if let Some(index) = batch_index {
-                        self.production.batch.failed(index, message.clone());
-                        self.production.batch_message = Some(Err(message));
-                        self.save_queue_to_session();
-                        self.pump_batch();
-                    } else {
-                        self.result = Some(ExportResultLine::Error(message));
-                    }
-                    if let Some(session) = &self.session {
-                        session.clear_partial();
-                    }
+                if let Some(session) = &self.session {
+                    session.clear_partial();
                 }
-                Event::Cancelled => {
-                    self.exporting = false;
-                    self.live = None;
-                    if self.active_batch.take().is_some() {
-                        self.production.batch.cancel_running();
-                        self.production.batch.paused = true;
-                        self.save_queue_to_session();
-                    }
-                    if let Some(session) = &self.session {
-                        session.clear_partial();
-                    }
-                    self.previewing = false;
-                    self.punching = false;
-                    self.result = None;
+            }
+            Event::Cancelled => {
+                self.exporting = false;
+                self.live = None;
+                if self.active_batch.take().is_some() {
+                    self.production.batch.cancel_running();
+                    self.production.batch.paused = true;
+                    self.save_queue_to_session();
                 }
-                Event::PunchFinished(outcome) => {
-                    self.punching = false;
-                    self.punch_result = Some(Ok(format!(
-                        "Segment {} regenerated: {:.2} s → {:.2} s · master now {:.2} s",
-                        outcome.segment_index + 1,
-                        outcome.old_seconds,
-                        outcome.new_seconds,
-                        outcome.duration_s
-                    )));
-                    self.captions_stale = true;
-                    self.caption_tab.auto_select = false;
-                    self.caption_tab.reload_waveform();
-                    if let Some(session) = &self.session {
-                        session.clear_partial();
-                    }
+                if let Some(session) = &self.session {
+                    session.clear_partial();
                 }
-                Event::PunchFailed(message) => {
-                    self.punching = false;
-                    self.punch_result = Some(Err(message));
-                    if let Some(session) = &self.session {
-                        session.clear_partial();
-                    }
+                self.previewing = false;
+                self.punching = false;
+                self.result = None;
+            }
+            Event::PunchFinished(outcome) => {
+                self.punching = false;
+                self.punch_result = Some(Ok(format!(
+                    "Segment {} regenerated: {:.2} s → {:.2} s · master now {:.2} s",
+                    outcome.segment_index + 1,
+                    outcome.old_seconds,
+                    outcome.new_seconds,
+                    outcome.duration_s
+                )));
+                self.captions_stale = true;
+                self.caption_tab.auto_select = false;
+                self.caption_tab.reload_waveform();
+                if let Some(session) = &self.session {
+                    session.clear_partial();
                 }
-                Event::PreviewReady(path) => {
-                    self.previewing = false;
-                    self.preview_result = Some(Ok(path));
+            }
+            Event::PunchFailed(message) => {
+                self.punching = false;
+                self.punch_result = Some(Err(message));
+                if let Some(session) = &self.session {
+                    session.clear_partial();
                 }
-                Event::PreviewFailed(message) => {
-                    self.previewing = false;
-                    self.preview_result = Some(Err(message));
-                }
+            }
+            Event::PreviewReady(path) => {
+                self.previewing = false;
+                self.preview_result = Some(Ok(path));
+            }
+            Event::PreviewFailed(message) => {
+                self.previewing = false;
+                self.preview_result = Some(Err(message));
+            }
         }
     }
 
@@ -1394,7 +1404,9 @@ impl App {
     }
 
     fn persist_if_due(&mut self) {
-        let Some(since) = self.dirty_since else { return };
+        let Some(since) = self.dirty_since else {
+            return;
+        };
         if since.elapsed() < Duration::from_millis(600) {
             return;
         }
@@ -1706,30 +1718,20 @@ pub fn run() -> eframe::Result<()> {
             .with_title("BD-TTS"),
         ..Default::default()
     };
-    eframe::run_native(
-        "BD-TTS",
-        options,
-        Box::new(|cc| Ok(Box::new(App::new(cc)))),
-    )
+    eframe::run_native("BD-TTS", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }
 
 /// Convenience for the home view: the formats offered in the segmented control.
 pub fn format_index(format: Format) -> usize {
-    Format::ALL
-        .iter()
-        .position(|f| *f == format)
-        .unwrap_or(0)
+    Format::ALL.iter().position(|f| *f == format).unwrap_or(0)
 }
 
 #[cfg(test)]
 mod version_tests {
     #[test]
     fn the_packager_config_matches_cargo() {
-        let text = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/Packager.toml"
-        ))
-        .expect("Packager.toml is readable");
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Packager.toml"))
+            .expect("Packager.toml is readable");
         let expected = format!("version = \"{}\"", env!("CARGO_PKG_VERSION"));
         assert!(
             text.lines().any(|line| line.trim() == expected),
@@ -1744,17 +1746,17 @@ mod version_tests {
         let parts: Vec<&str> = version.split('.').collect();
         assert_eq!(parts.len(), 3, "{version} must be MAJOR.MINOR.PATCH");
         for part in parts {
-            assert!(part.parse::<u32>().is_ok(), "{version}: `{part}` is not a number");
+            assert!(
+                part.parse::<u32>().is_ok(),
+                "{version}: `{part}` is not a number"
+            );
         }
     }
 
     #[test]
     fn the_packager_points_at_the_real_espeak_tree() {
-        let text = std::fs::read_to_string(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/Packager.toml"
-        ))
-        .expect("Packager.toml is readable");
+        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/Packager.toml"))
+            .expect("Packager.toml is readable");
         assert!(
             text.contains("vendor/espeak/espeak-ng-data"),
             "Packager.toml must use the checked-in espeak resource path"
@@ -1780,7 +1782,11 @@ mod icon_tests {
 
         // The artwork is a mark on a transparent field: a decode that dropped the
         // alpha channel or produced an empty buffer would fall well below this.
-        let opaque = icon.rgba.chunks_exact(4).filter(|pixel| pixel[3] > 0).count();
+        let opaque = icon
+            .rgba
+            .chunks_exact(4)
+            .filter(|pixel| pixel[3] > 0)
+            .count();
         assert!(
             opaque > 256 * 256 / 10,
             "only {opaque} of {} pixels are visible",
