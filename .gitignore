@@ -28,3 +28,7 @@ __pycache__/
 /.cargo-*.log
 /.clippy.log
 /.bench-*.log
+
+# Internal notes, agent instructions and local metadata — never published
+/privacy issues/
+/.freebuff/
