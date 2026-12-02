@@ -1,10 +1,3 @@
-//! Home: the story editor on the left, voice and output settings on the right.
-//!
-//! Two columns above 900 px of content width, stacked below it. In both cases
-//! every region is one vertical `ScrollArea` with its own `id_salt`, and the
-//! centred content column lives *inside* the scroll area so the wheel also
-//! works over the margins.
-
 use eframe::egui::{self, RichText};
 
 use crate::app::{format_index, App, ExportResultLine, Tab};
